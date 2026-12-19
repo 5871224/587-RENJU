@@ -69,8 +69,10 @@ for(const name of ['分類','排序','教學名稱','發布','棋盤','操作'])
   titles.append(th)
 }
 const addCategory=btn('新增分類',()=>{
-  const cell=body.insertRow(0).insertCell()
-  cell.colSpan=6
+  const row=body.insertRow(0)
+  const cell=row.insertCell()
+  cell.colSpan=5
+  row.insertCell() // Keep the fixed action column separate from the category form.
   rename(cell,null)
   window.scrollTo(0,0)
 })
