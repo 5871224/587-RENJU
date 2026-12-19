@@ -3,6 +3,10 @@ const state = JSON.parse(document.getElementById('initial').textContent);
 const form = document.getElementById('download-form');
 const fields = document.getElementById('fields');
 const feedback = document.getElementById('status');
+const topbar = document.querySelector('.topbar');
+if (topbar) new ResizeObserver(()=>{
+    form.style.setProperty('--download-top',topbar.offsetHeight+'px');
+}).observe(topbar);
 const expanded = new WeakSet();
 const panels = new WeakMap();
 let dirty = false;
@@ -30,8 +34,11 @@ function button(parent, title, click, disabled = false) {
 }
 function field(parent, obj, key, label, type = 'text', update = () => {}) {
     const check = type === 'checkbox';
-    const box = make(parent,'label',label,check ? 'check' : '');
+    const inline = !!parent.closest('td') && !parent.closest('.link-details');
+    const box = inline ? parent : make(parent,'label',label,check ? 'check' : '');
     const input = make(box,type === 'textarea' ? 'textarea' : 'input');
+    if (inline) input.setAttribute('aria-label',label);
+    if (type === 'textarea') input.rows = inline ? 1 : 2;
     if (type !== 'textarea') input.type = type;
     if (check) input.checked = obj[key];
     else input.value = obj[key] || '';
@@ -50,10 +57,10 @@ function downloadLink(parent, obj, key, title, caption = null) {
     picker.type = 'file';
     picker.hidden = true;
     picker.accept = form.dataset.accept;
-    const choose = button(box,'上傳檔案',()=>picker.click());
+    const choose = iconButton(box,'upload','上傳檔案',()=>picker.click());
     choose.setAttribute('aria-label','上傳檔案（'+title+'）');
     const limit = Number(form.dataset.limit);
-    choose.title = '單檔上限 '+(limit/1048576)+' MB，其他格式請壓縮成 ZIP';
+    choose.title = '上傳檔案 · 單檔上限 '+(limit/1048576)+' MB，其他格式請壓縮成 ZIP';
     const info = make(box,'small');
     picker.onchange = async () => {
         const file = picker.files[0];
@@ -114,65 +121,114 @@ function refresh(obj) {
     draw();
     if (obj) panels.get(obj).scrollIntoView({block:'nearest'});
 }
-function panel(parent, list, obj, i, group) {
-    const details = make(parent,'details');
-    panels.set(obj,details);
-    details.open = expanded.has(obj);
-    details.ontoggle = () => {
-        if (details.isConnected) expanded[details.open ? 'add' : 'delete'](obj);
-    };
-    const title = make(details,'summary');
-    const tools = make(details,'div','','tools');
-    const key = group ? 'title' : 'name';
+function iconButton(parent, icon, title, click, disabled = false) {
+    const action = button(parent,'',click,disabled);
+    action.classList.add('icon');
+    action.title = title;
+    action.setAttribute('aria-label',title);
+    action.append(document.getElementById(icon).content.cloneNode(true));
+    return action;
+}
+function actions(parent,list,obj,i,group=false) {
     const kind = group ? '分類' : '項目';
-    const update = () => {
-        title.textContent = (i+1)+'．'+(obj[key] || '新'+kind)+(group ? '（'+obj.items.length+'）' : '')+(obj.visible ? '' : ' · 未公開');
-    };
-    update();
-    field(tools,obj,'visible','公開','checkbox',update);
-    if (group) field(tools,obj,'grid','四欄排列（只顯示名稱與下載連結）','checkbox');
     function move(to) {
         list.splice(i,1);
         list.splice(to,0,obj);
         refresh(obj);
     }
-    button(tools,'上移',()=>move(i-1),i===0);
-    button(tools,'下移',()=>move(i+1),i===list.length-1);
-    const remove = button(tools,'',()=>{
-        if (!confirm('確定刪除「'+(obj[key] || kind)+'」'+(group ? '及其全部項目' : '')+'？儲存後才會生效。')) return;
+    iconButton(parent,'up','上移'+kind,()=>move(i-1),i===0);
+    iconButton(parent,'down','下移'+kind,()=>move(i+1),i===list.length-1);
+    const remove = iconButton(parent,'trash','刪除'+kind,()=>{
+        const name = group ? obj.title : obj.name;
+        if (!confirm('確定刪除「'+(name || kind)+'」'+(group ? '及其全部項目' : '')+'？儲存後才會生效。')) return;
         list.splice(i,1);
         refresh();
     });
     remove.classList.add('danger');
-    remove.title = '刪除'+kind;
-    remove.setAttribute('aria-label',remove.title);
-    remove.append(document.getElementById('trash').content.cloneNode(true));
-    const grid = make(details,'div','','fields');
-    field(grid,obj,key,group ? '分類名稱' : '名稱','text',update);
-    if (group) {
-        field(grid,obj,'intro','分類說明','textarea');
-        obj.items.forEach((item,j)=>panel(details,obj.items,item,j,false));
-        button(details,'新增下載',()=>{
-            const item = {name:'',url:'',visible:true};
-            obj.items.push(item);
-            expanded.add(obj);
-            expanded.add(item);
-            refresh(item);
-        });
-    } else {
-        downloadLink(grid,obj,'url','下載網址（/program/… 或 https://…）');
-        field(grid,obj,'version','版本');
-        field(grid,obj,'summary','簡介','textarea');
-        const caption = field(grid,obj,'extra','附加連結文字');
-        downloadLink(grid,obj,'extraUrl','附加網址',caption);
-        field(grid,obj,'note','說明文字','textarea');
-        downloadLink(grid,obj,'noteUrl','說明網址');
+}
+function itemTable(parent,group,index) {
+    const wrap = make(parent,'div','','download-scroll');
+    const table = make(wrap,'table','','data download-table');
+    table.setAttribute('aria-label',group.title || '下載項目');
+    const head = table.createTHead().insertRow();
+    const columns = [['公開','visible'],['名稱','name'],['版本','version'],['下載網址','url'],['簡介','summary'],['操作','controls']];
+    for (const [name,cls] of columns) make(head,'th',name,cls).scope = 'col';
+    const body = table.createTBody();
+    const compact = () => table.classList.toggle('compact',group.grid);
+    compact();
+    if (!group.items.length) {
+        const empty = body.insertRow().insertCell();
+        empty.colSpan = columns.length;
+        empty.textContent = '暫無下載項目';
     }
+    group.items.forEach((item,i)=>{
+        const row = body.insertRow();
+        row.className = 'item';
+        panels.set(item,row);
+        const cells = {};
+        for (const [,key] of columns) {
+            cells[key] = row.insertCell();
+            cells[key].className = key;
+        }
+        field(cells.visible,item,'visible','公開','checkbox');
+        field(cells.name,item,'name','名稱');
+        field(cells.version,item,'version','版本');
+        downloadLink(cells.url,item,'url','下載網址');
+        field(cells.summary,item,'summary','簡介','textarea');
+        const tools = make(cells.controls,'div','','tools');
+        const detail = body.insertRow();
+        detail.id = 'links-'+index+'-'+i;
+        const cell = detail.insertCell();
+        cell.colSpan = columns.length;
+        const links = make(cell,'div','','link-details');
+        const caption = field(links,item,'extra','附加連結文字');
+        downloadLink(links,item,'extraUrl','附加網址',caption);
+        field(links,item,'note','說明文字','textarea');
+        downloadLink(links,item,'noteUrl','說明網址');
+        const more = button(tools,'附加／說明',()=>toggle(detail.hidden));
+        more.setAttribute('aria-controls',detail.id);
+        function toggle(open) {
+            detail.hidden = !open;
+            more.setAttribute('aria-expanded',String(open));
+            expanded[open ? 'add' : 'delete'](item);
+        }
+        toggle(expanded.has(item));
+        actions(tools,group.items,item,i);
+    });
+    return compact;
+}
+function groupPanel(group,i) {
+    const details = make(fields,'details');
+    panels.set(group,details);
+    details.open = expanded.has(group);
+    details.ontoggle = () => {
+        if (details.isConnected) expanded[details.open ? 'add' : 'delete'](group);
+    };
+    const title = make(details,'summary');
+    const settings = make(details,'div','','group-settings');
+    const update = () => {
+        title.textContent = (group.title || '新分類')+'（'+group.items.length+'）'+(group.visible ? '' : ' · 未公開');
+    };
+    update();
+    field(settings,group,'title','分類名稱','text',update);
+    field(settings,group,'intro','分類說明','textarea');
+    const bar = make(details,'div','','group-bar');
+    field(bar,group,'visible','公開','checkbox',update);
+    field(bar,group,'grid','前台四欄排列','checkbox',()=>compact());
+    actions(bar,state.page.groups,group,i,true);
+    button(bar,'新增下載',()=>{
+        const item = {name:'',url:'',visible:true};
+        group.items.unshift(item);
+        expanded.add(group);
+        refresh(item);
+        panels.get(item).querySelector('.name input').focus();
+    }).classList.add('add-item');
+    const compact = itemTable(details,group,i);
 }
 function draw() {
     fields.replaceChildren();
     field(fields,state.page,'intro','頁首說明','textarea');
-    state.page.groups.forEach((group,i)=>panel(fields,state.page.groups,group,i,true));
+    state.page.groups.forEach(groupPanel);
     field(fields,state.page,'footer','頁尾說明','textarea');
 }
 document.getElementById('add-group').onclick = () => {

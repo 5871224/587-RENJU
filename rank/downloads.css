@@ -1,18 +1,52 @@
-#editor { max-width: 1180px; margin: auto; }
-#editor details { scroll-margin-top: 160px; background: white; border: 1px solid var(--line); border-radius: 10px; margin: 10px 0; padding: 12px; }
-#editor summary { cursor: pointer; font-weight: 700; overflow-wrap: anywhere; }
-#editor details[open] > summary { margin-bottom: 12px; color: var(--primary); }
-#editor .fields { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,300px),1fr)); gap: 10px; margin-bottom: 10px; }
-#editor label { display: grid; gap: 4px; font-weight: 600; }
-#editor input[type=text], #editor textarea { width: 100%; min-width: 0; padding: 9px; font: inherit; font-weight: normal; color: var(--ink); background: white; border: 1px solid #bacad8; border-radius: 6px; }
-#editor textarea { min-height: 88px; resize: vertical; }
-#editor .tools, #editor .download-actions, #editor .check { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-#editor .tools { margin: 8px 0; }
-#editor input[type=checkbox] { width: 18px; height: 18px; }
-#editor .btn:disabled { opacity: .45; cursor: default; }
-#editor .download-actions { position: sticky; bottom: 0; padding: 12px 0; background: var(--soft); border-top: 1px solid var(--line); }
+#editor { max-width: 1680px; margin: auto; }
+#editor details { margin: 14px 0; border: 1px solid var(--line); border-radius: 10px; background: white; scroll-margin-top: 150px; }
+#editor summary { padding: 14px 16px; font-weight: 700; cursor: pointer; overflow-wrap: anywhere; }
+#editor label { min-width: 0; display: grid; gap: 4px; font-weight: 600; }
+#editor input[type=text], #editor textarea {
+    width: 100%; min-width: 0; padding: 7px 9px; border: 1px solid #c6d3df; border-radius: 6px;
+    color: var(--ink); background: white;
+    font-family: inherit; font-size: 15px; font-weight: 400; line-height: 22px;
+}
+#editor textarea { display: block; resize: vertical; min-height: 38px; }
+#editor input[type=checkbox] { width: 18px; height: 18px; margin: 0; cursor: pointer; }
+#editor .group-settings, #editor .link-details { display: grid; gap: 12px; padding: 0 16px; }
+#editor .group-settings { grid-template-columns: minmax(200px,1fr) 3fr; align-items: start; }
+#editor .link-details { grid-template-columns: 1fr 2fr; background: var(--soft); padding: 12px; align-items: start; }
+#editor .tools, #editor .group-bar, #editor .check, #editor .download-actions { display: flex; align-items: center; gap: 8px; }
+#editor .group-bar { padding: 12px 16px; flex-wrap: wrap; }
+#editor .check { margin-right: 10px; }
+#editor .add-item { margin-left: auto; }
+#editor .btn.icon { min-width: 34px; min-height: 34px; padding: 6px; }
+#editor .btn:disabled { opacity: .35; cursor: default; }
+#editor .download-scroll { overflow-x: auto; border-radius: 0 0 10px 10px; }
+#editor .download-table { width: 100%; min-width: 1040px; table-layout: fixed; border-collapse: separate; border-spacing: 0; }
+#editor .download-table :is(th,td) { padding: 7px; font-size: 15px; vertical-align: middle; }
+#editor .visible { width: 60px; text-align: center; }
+#editor .name { width: 20%; }
+#editor .version { width: 100px; }
+#editor .url { width: 28%; }
+#editor .controls { width: 226px; position: sticky; right: 0; border-left: 1px solid var(--line); }
+#editor td.controls { background: white; }
+#editor .tools { gap: 5px; justify-content: center; }
+#editor .tools .btn { min-height: 34px; padding: 5px 7px; font-size: 14px; }
+#editor .tools [aria-expanded=true] { background: var(--primary-soft); color: var(--primary); }
+#editor .download-table.compact { min-width: 720px; }
+#editor .compact :is(.version,.summary) { display: none; }
+#editor .compact .name { width: 30%; }
+#editor .compact .url { width: auto; }
+#editor .item { scroll-margin-block: calc(var(--download-top,0px) + 52px) 84px; }
+#editor .download-link { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 4px; align-items: end; }
+#editor .download-link small { grid-column: 1 / -1; overflow-wrap: anywhere; white-space: normal; color: var(--good); }
+#editor .download-link small:empty { display: none; }
+#editor .download-actions { position: sticky; z-index: 3; bottom: 0; padding: 12px 0; background: var(--soft); border-top: 1px solid var(--line); }
 #editor #status { flex: 1; overflow-wrap: anywhere; }
 #editor .error { color: var(--danger); }
-#editor .download-link { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 4px 8px; align-items: end; align-content: start; }
-#editor .download-link small { grid-column: 1 / -1; overflow-wrap: anywhere; color: var(--good); }
-#editor .download-link small:empty { display: none; }
+@media (min-width: 1180px) {
+    #editor .download-scroll { overflow: visible; }
+    #editor .download-table th { top: var(--download-top,0px); }
+}
+@media (max-width: 680px) {
+    #editor .group-settings, #editor .link-details { grid-template-columns: 1fr; }
+    #editor .controls { position: static; }
+    #editor .link-details { width: calc(100vw - 60px); position: sticky; left: 0; }
+}

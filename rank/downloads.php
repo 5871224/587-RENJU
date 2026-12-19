@@ -54,7 +54,7 @@ try {
 <title>下載管理｜台灣連珠排名管理</title>
 <link rel="stylesheet" href="../renju.css?v=20261109buttons1">
 <link rel="stylesheet" href="admin.css?v=20261109buttons1">
-<link rel="stylesheet" href="downloads.css?v=2">
+<link rel="stylesheet" href="downloads.css?v=3">
 </head><body>
 <?php $rankTopbarActive = 'downloads'; require __DIR__.'/topbar.php'; ?>
 <main class="main" id="editor">
@@ -68,7 +68,10 @@ try {
         </div>
     </form>
 </main>
+<template id="up"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 15l7-7 7 7"/></svg></template>
+<template id="down"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></template>
+<template id="upload"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V3m-6 6 6-6 6 6M4 15v5h16v-5"/></svg></template>
 <template id="trash"><?= rankActionIcon('delete') ?></template>
 <script id="initial" type="application/json"><?= json_encode($document,JSON_HEX_TAG|JSON_THROW_ON_ERROR) ?></script>
-<script src="downloads.js?v=2"></script>
+<script src="downloads.js?v=3"></script>
 </body></html>
