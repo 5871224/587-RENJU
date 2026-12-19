@@ -254,7 +254,6 @@ function edit(group,index,row = null) {
     select(category,'分類',categories.map(g=>g.title),categories.indexOf(group),i=>{
         rowEdit.target = categories[i];
     });
-    if (group.site) select(category,'網站顯示',['顯示','隱藏'],item.visible ? 0 : 1,i=>item.visible=i===0);
     const name = field(grid(),item,'name','名稱');
     if (group.site) field(grid(),item,'url','連結網址');
     else downloadLink(grid(),item,'url','檔名或網址');
