@@ -32,22 +32,27 @@
 	require_once dirname(__DIR__) . '/rank/swiss-table-render.php';
 	require_once dirname(__DIR__) . '/rank/swiss-group.php';
 
-	$statement = $MYSQL->query("SELECT 賽標,戰績 FROM TOURNAMENT WHERE 賽號=" . $TT);
+	$statement = $MYSQL->prepare("SELECT T.賽標,T.戰績,
+		(SELECT S.比賽資訊 FROM TOURNAMENT S WHERE S.賽標=T.賽標
+		 AND TRIM(S.比賽資訊) <> '' ORDER BY S.賽號 LIMIT 1) AS 比賽資訊
+		FROM TOURNAMENT T WHERE T.賽號=?");
+	$statement->execute([$TT]);
 	$R = $statement->fetchAll();
 
 	echo "<H2>" . $R[0]['賽標'] . "</H2>";
 
-	$statement = $MYSQL->query("SELECT TT.賽號,TT.開始,TT.結束,TT.賽名,TT.賽標,COUNT(R.比賽)'人數',TT.局數,TT.棋譜,TT.戰績表
+	$statement = $MYSQL->prepare("SELECT TT.賽號,TT.開始,TT.結束,TT.賽名,TT.賽標,COUNT(R.比賽)'人數',TT.局數,TT.棋譜,TT.戰績表
 FROM (SELECT T.賽號,T.賽名,T.賽標,T.開始,T.結束,T.棋譜,COUNT(G.比賽)'局數',T.戰績表
 FROM `TOURNAMENT` `T`
 LEFT OUTER JOIN `GAME` `G`
 ON T.賽號=G.比賽 AND G.備註 IS NULL
-WHERE T.賽標='" . $R[0]['賽標'] . "'
+WHERE T.賽標=?
 GROUP BY T.賽號,T.賽名,T.賽標,T.開始,T.結束,T.棋譜,T.戰績表) `TT`
 LEFT OUTER JOIN `RANK` `R`
 ON TT.賽號=R.比賽
 GROUP BY TT.賽號,TT.開始,TT.結束,TT.賽名,TT.賽標,TT.局數,TT.棋譜,TT.戰績表
 ORDER BY TT.賽號 ASC");
+	$statement->execute([$R[0]['賽標']]);
 
 	echo "<div class='tourb-scroll'>";
 	echo "<TABLE class='rank'>";
@@ -75,12 +80,13 @@ ORDER BY TT.賽號 ASC");
 
 	require_once __DIR__ . '/tournament-result.php';
 	try {
-		$code = tournamentResultCode($R[0]['戰績'] ?? null);
-		if ($code !== null) {
-			$html = tournamentResultHtml($MYSQL, $code);
-			if (trim((string)$html) !== '') {
-				echo "<div class='tourb-legacy'>" . $html . "</div>";
-			}
+		$html = $R[0]['比賽資訊'] ?? null;
+		if (trim((string)$html) === '') {
+			$code = tournamentResultCode($R[0]['戰績'] ?? null);
+			$html = $code !== null ? tournamentResultHtml($MYSQL, $code) : null;
+		}
+		if (trim((string)$html) !== '') {
+			echo "<div class='tourb-legacy'>" . $html . "</div>";
 		}
 	} catch (Exception $e) {
 		error_log('tourb 戰績 ' . $TT . ' ' . $e->getMessage());

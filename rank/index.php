@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/login.php';
+require_once __DIR__ . '/tournament-info.php';
 require_once __DIR__ . '/swiss-lib.php';
 require_once __DIR__ . '/swiss-sequence.php';
 require_once __DIR__ . '/action-icons.php';
@@ -14,6 +15,7 @@ function qi(string $identifier): string {
 }
 function encodeRowKey(array $row, array $primaryKeys): string {
     $key = [];
+    if (array_key_exists('比賽資訊', $row)) $key['infoHash'] = hash('sha256', trim((string)$row['比賽資訊']));
     foreach ($primaryKeys as $column) $key[$column] = $row[$column] ?? null;
     return rtrim(strtr(base64_encode(json_encode($key, JSON_UNESCAPED_UNICODE)), '+/', '-_'), '=');
 }
@@ -114,6 +116,7 @@ function siteContentNormalizeField(string $table, string $column, $value) {
     return $value;
 }
 function adminCellValue(string $table, string $column, $value): string {
+    if ($column === '比賽資訊') return trim((string)$value) === '' ? '' : '已設定';
     if ($table === 'SITE_RULE_ITEM' && $column === 'content_text') return (string)$value;
     if ($column === 'description_html' && $table === 'SITE_RESOURCE') {
         return mb_strimwidth(trim(strip_tags((string)$value)), 0, 100, '…', 'UTF-8');
@@ -303,7 +306,7 @@ try {
         }
 
         $action = $_SERVER['REQUEST_METHOD'] === 'POST' ? (string)($_POST['action'] ?? '') : '';
-        if ($action !== '' && in_array($table, ['SITE_RESOURCE','SITE_RULE_ITEM'], true)) {
+        if ($action !== '' && in_array($table, ['SITE_RESOURCE','SITE_RULE_ITEM','TOURNAMENT'], true)) {
             $csrf = (string)($_POST['csrf'] ?? '');
             if ($csrf === '' || !hash_equals((string)$_SESSION['rank_rebuild_csrf'], $csrf)) {
                 throw new RuntimeException('表單驗證已失效，請重新整理頁面。');
@@ -400,6 +403,13 @@ try {
             exit;
         }
 
+        if ($table === 'TOURNAMENT' && in_array($action, ['create','update','delete'], true)) {
+            $input = $action === 'delete' ? [] : (array)($_POST['field'] ?? []);
+            $key = $action === 'create' ? [] : decodeRowKey((string)($_POST['original'] ?? ''));
+            if ($action !== 'create' && !isset($key['賽號'])) throw new RuntimeException('缺少原始賽號。');
+            $infoChange = tournamentInfoChange($MYSQL, $input, $key);
+        }
+
         if ($action === 'create') {
             $fields = isset($_POST['field']) && is_array($_POST['field']) ? $_POST['field'] : [];
             if (in_array($table, ['SITE_RESOURCE','SITE_RULE_ITEM'], true)) {
@@ -441,6 +451,7 @@ try {
                     'SELECT COALESCE(MAX(' . qi('序號') . '),0)+1 FROM ' . qi($table)
                 )->fetchColumn());
             }
+            if ($table === 'TOURNAMENT') unset($fields['比賽資訊']);
             $insertColumns = [];
             $placeholders = [];
             $params = [];
@@ -457,6 +468,7 @@ try {
                 'INSERT INTO ' . qi($table) . ' (' . implode(',', $insertColumns) . ') VALUES (' . implode(',', $placeholders) . ')'
             );
             $stmtInsert->execute($params);
+            if ($table === 'TOURNAMENT') saveTournamentInfo($MYSQL, $infoChange);
             header('Location: ' . listUrl($view, $q, $searchField, ['created' => 1]));
             exit;
         }
@@ -483,6 +495,10 @@ try {
 
             if (in_array($table, ['SITE_RESOURCE','SITE_RULE_ITEM'], true)) unset($fields['id']);
             if (in_array($table, ['SITE_RESOURCE','SITE_RULE_ITEM'], true)) unset($fields['sort_order']);
+            if ($table === 'TOURNAMENT') {
+                unset($fields['比賽資訊']);
+                if ($infoChange['departed']) $fields['比賽資訊'] = '';
+            }
             $sets = [];
             $params = [];
             foreach ($columns as $column) {
@@ -512,6 +528,7 @@ try {
                 'UPDATE ' . qi($table) . ' SET ' . implode(',', $sets) . ' WHERE ' . implode(' AND ', $where) . ' LIMIT 1'
             );
             $stmtUpdate->execute($params);
+            if ($table === 'TOURNAMENT') saveTournamentInfo($MYSQL, $infoChange);
             header('Location: ' . listUrl($view, $q, $searchField, ['saved' => 1]));
             exit;
         }
@@ -531,6 +548,7 @@ try {
                 'DELETE FROM ' . qi($table) . ' WHERE ' . implode(' AND ', $where) . ' LIMIT 1'
             );
             $stmtDelete->execute($params);
+            if ($table === 'TOURNAMENT') saveTournamentInfo($MYSQL, $infoChange);
             header('Location: ' . listUrl($view, $q, $searchField, ['deleted' => 1]));
             exit;
         }
@@ -607,6 +625,13 @@ try {
             $stmt->execute($params);
             $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
         }
+        if ($table === 'TOURNAMENT') {
+            if ($editRow) {
+                $editing = [&$editRow];
+                loadTournamentInfo($MYSQL, $editing);
+            }
+            loadTournamentInfo($MYSQL, $rows);
+        }
     } else {
         http_response_code(404);
         $error = '找不到指定的功能頁。';
@@ -662,7 +687,8 @@ try {
                 <a class="btn primary" data-rank-create-trigger href="<?= h(listUrl($view, $q, $searchField, ['new' => 1])) ?>">＋ 新增</a>
                 <?php if ($view === 'games'): ?><a class="btn" href="renjunet-game-import.php">從 RenjuNet 匯入棋譜</a><?php endif; ?>
                 <?php if ($view === 'tournaments'): ?>
-                    <a class="btn" href="tournament-result.php">歷史戰績 HTML</a>
+                <a class="btn" href="tournament-result.php">歷史戰績 HTML</a>
+                <span>比賽資訊可填 HTML，同賽標共用。清空後顯示原有歷史戰績。</span>
                 <a class="btn" href="sched-import.php">從 Sched 匯入比賽</a>
                 <a class="btn" href="player-transfer.php">轉移棋手</a>
                 <details class="shift-tool">
@@ -672,6 +698,7 @@ try {
                         <p>例如輸入 179，原本 180 之後的賽號會全部 +1，空出 180；相關對局、排名、段級、名人與歷程資料也會一起後移。</p>
                         <form class="shift-form" method="post" onsubmit="return confirm('確定要空出指定賽號的下一號嗎？後續賽號與 GAME、RANK、DEN、MEIJIN、SUMMARY 關聯資料都會後移 1。')">
                             <input type="hidden" name="action" value="shift_tournament_number"><input type="hidden" name="view" value="tournaments">
+                            <input type="hidden" name="csrf" value="<?= h($_SESSION['rank_rebuild_csrf']) ?>">
                             <input type="number" name="after_tour" min="1" step="1" required placeholder="指定賽號"><button class="btn danger" type="submit">確認空出</button>
                         </form>
                     </div>
@@ -702,7 +729,7 @@ try {
                         <option value="<?= h($optionValue) ?>" <?= (string)$value === (string)$optionValue ? 'selected' : '' ?>><?= h($optionLabel) ?></option>
                     <?php endforeach; ?>
                     </select>
-                <?php elseif (in_array($column, ['description_html','content_text'], true)): ?>
+                <?php elseif (in_array($column, ['description_html','content_text','比賽資訊'], true)): ?>
                     <textarea class="<?= $column === 'content_text' ? 'rule-text-input' : '' ?>" rows="<?= $column === 'content_text' ? 7 : 3 ?>" name="field[<?= h($column) ?>]"><?= h($value) ?></textarea>
                 <?php else: ?>
                     <input type="<?= h($type) ?>"<?= $step ?> name="field[<?= h($column) ?>]" value="<?= h($value) ?>"<?= $isSiteNoticeId ? ' readonly' : '' ?>>
@@ -730,11 +757,11 @@ try {
             <?php endforeach; ?>
         </form>
         <?php endif; ?>
-        <div class="table-wrap"><table class="data<?= in_array($view, ['site-resources','site-rules'], true) ? ' resource-draggable' : '' ?><?= $view === 'site-rules' ? ' rule-item-table' : '' ?>"<?= in_array($view, ['site-resources','site-rules'], true) ? ' data-resource-csrf="' . h((string)$_SESSION['rank_rebuild_csrf']) . '" data-reorder-view="' . h($view) . '" data-site-csrf="' . h((string)$_SESSION['rank_rebuild_csrf']) . '"' : '' ?><?= $serverPaged ? ' data-server-paged="1" data-initial-sort="' . (int)$serverSort . '" data-sort-dir="' . h($serverDir) . '" data-filters="' . h(json_encode($serverFilters, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE)) . '"' : '' ?>><thead><tr>
+        <div class="table-wrap"><table class="data<?= in_array($view, ['site-resources','site-rules'], true) ? ' resource-draggable' : '' ?><?= $view === 'site-rules' ? ' rule-item-table' : '' ?>"<?= in_array($view, ['site-resources','site-rules'], true) ? ' data-resource-csrf="' . h((string)$_SESSION['rank_rebuild_csrf']) . '" data-reorder-view="' . h($view) . '" data-site-csrf="' . h((string)$_SESSION['rank_rebuild_csrf']) . '"' : '' ?><?= $view === 'tournaments' ? ' data-site-csrf="' . h($_SESSION['rank_rebuild_csrf']) . '"' : '' ?><?= $serverPaged ? ' data-server-paged="1" data-initial-sort="' . (int)$serverSort . '" data-sort-dir="' . h($serverDir) . '" data-filters="' . h(json_encode($serverFilters, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE)) . '"' : '' ?>><thead><tr>
         <?php foreach ($columns as $column):
             if (in_array($current['table'], ['SITE_RESOURCE','SITE_RULE_ITEM'], true) && $column === 'sort_order') continue;
             $inlineOptions = siteContentFieldOptions($current['table'], $column);
-            $inlineType = $current['table'] === 'SITE_RULE_ITEM' && $column === 'content_text' ? 'textarea' : ($current['table'] === 'SITE_NOTICE' ? inputTypeForColumn((string)($columnMeta[$column]['Type'] ?? '')) : 'text');
+            $inlineType = ($column === '比賽資訊' || ($current['table'] === 'SITE_RULE_ITEM' && $column === 'content_text')) ? 'textarea' : ($current['table'] === 'SITE_NOTICE' ? inputTypeForColumn((string)($columnMeta[$column]['Type'] ?? '')) : 'text');
         ?>
             <th data-column="<?= h($column) ?>" data-input-type="<?= h($inlineType) ?>"<?= in_array($current['table'], ['SITE_RESOURCE','SITE_RULE_ITEM'], true) && $column === 'id' ? ' data-no-sort="1"' : '' ?>
                 <?php if ($inlineOptions !== null): ?>data-options="<?= h(json_encode($inlineOptions, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE)) ?>"<?php endif; ?>
@@ -765,7 +792,7 @@ try {
                         <option value="<?= h($optionValue) ?>"<?= (string)$default === (string)$optionValue ? ' selected' : '' ?>><?= h($optionLabel) ?></option>
                     <?php endforeach; ?>
                     </select>
-                <?php elseif (in_array($column, ['description_html','content_text'], true)): ?>
+                <?php elseif (in_array($column, ['description_html','content_text','比賽資訊'], true)): ?>
                     <textarea form="rank-inline-create-form" name="field[<?= h($column) ?>]" rows="<?= $column === 'content_text' ? 5 : 3 ?>" aria-label="<?= h(adminColumnLabel($current['table'], $column)) ?>"><?= h($default) ?></textarea>
                 <?php else: ?>
                     <input form="rank-inline-create-form" type="<?= h($type) ?>"<?= $type === 'number' ? ' step="any"' : '' ?> name="field[<?= h($column) ?>]" value="<?= h($default) ?>" aria-label="<?= h(adminColumnLabel($current['table'], $column)) ?>">

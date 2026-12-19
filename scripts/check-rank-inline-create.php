@@ -33,7 +33,7 @@ function siteContentFieldOptions(string $table, string $column): ?array {
 
 $views = [
     'players' => ['PLAYER', ['代號' => 'int', '姓名' => 'varchar(80)', '國家' => 'varchar(80)']],
-    'tournaments' => ['TOURNAMENT', ['賽號' => 'int', '賽名' => 'varchar(100)', '開始' => 'date', '結束' => 'date']],
+    'tournaments' => ['TOURNAMENT', ['賽號' => 'int', '賽標' => 'text', '賽名' => 'varchar(100)', '開始' => 'date', '結束' => 'date', '比賽資訊' => 'mediumtext']],
     'games' => ['GAME', ['序號' => 'int', '比賽' => 'int', 'P1' => 'int', 'P2' => 'int']],
     'ranking' => ['RANK', ['序號' => 'int', '比賽' => 'int', '代號' => 'int', '績分' => 'decimal(9,2)']],
     'den' => ['DEN', ['序號' => 'int', '代號' => 'int', '日期' => 'date']],
@@ -102,6 +102,11 @@ foreach ($views as $view => [$table, $types]) {
     libxml_use_internal_errors($prior);
     assertInline($loaded !== false, "HTML render failed: {$view}");
     $xpath = new DOMXPath($dom);
+    if ($table === 'TOURNAMENT') {
+        assertInline($xpath->query('//textarea[@name="field[比賽資訊]"]')->length === 1, 'Missing tournament information textarea');
+        assertInline($xpath->query('//th[@data-column="比賽資訊"][@data-input-type="textarea"]')->length === 1, 'Missing inline tournament editor');
+        assertInline($xpath->query('//table[@data-site-csrf="mock-csrf"]')->length === 1, 'Missing tournament edit CSRF token');
+    }
     $forms = $xpath->query('//form[@id="rank-inline-create-form"]');
     $rows = $xpath->query('//tr[@data-rank-create-row]');
     $headers = $xpath->query('//table/thead/tr/th');
