@@ -21,15 +21,17 @@
 }
 
 html { background: var(--renju-page); }
-body {
+body, .renju-article {
 	font-family: "Microsoft JhengHei", "微軟正黑體", sans-serif;
 	font-size: 1.125rem; line-height: 1.55; color: var(--renju-text);
+}
+body {
 	background-color: var(--renju-page); box-sizing: border-box; width: 100%; max-width: 1600px;
 	margin: 0 auto; padding: 90px clamp(40px, 6vw, 100px) 32px;
 }
 *, *::before, *::after { box-sizing: inherit; }
 /* 舊內容頁標題：延續首頁深青文字與金色直線的視覺階層 */
-h1 {
+h1, .renju-article .lessonTitle {
   margin: 0 0 15px;
   padding: 3px 0 3px 14px;
   border-left: 5px solid var(--renju-accent);
@@ -40,7 +42,7 @@ h1 {
   line-height: 1.4;
   text-shadow: none;
 }
-h2 {
+h2, .renju-article .brief-title-input {
   padding-left: 11px;
   border-left: 4px solid var(--renju-accent);
   color: #21404b;
@@ -165,7 +167,7 @@ hr { border: 0; border-top: 1px solid var(--renju-border); margin: 1.25rem 0; }
 }
 
 /* 舊頁表格：與首頁活動資訊一致的深青表頭、暖白資料列 */
-table.tb, table.rank {
+:is(table.tb, .renju-article table), table.rank {
   width: 100%; max-width: 100%; table-layout: auto;
   border-collapse: separate; border-spacing: 0;
   background: var(--renju-surface);
@@ -173,7 +175,7 @@ table.tb, table.rank {
   box-shadow: 0 5px 20px rgba(20, 49, 55, .065);
   overflow: hidden; line-height: 1.45;
 }
-table.tb th, table.rank th {
+:is(table.tb, .renju-article table) th, table.rank th {
   padding: 10px 12px;
   background: #174550; color: #faf9f3;
   font-family: "Noto Sans TC", "Microsoft JhengHei", "微軟正黑體", sans-serif;
@@ -181,7 +183,7 @@ table.tb th, table.rank th {
   border-right: 1px solid rgba(255,255,255,.14);
   border-bottom: 2px solid var(--renju-accent); white-space: nowrap;
 }
-table.tb td, table.rank td {
+:is(table.tb, .renju-article table) td, table.rank td {
   padding: 9px 12px;
   background: var(--renju-surface); color: var(--renju-text);
   font-family: "Microsoft JhengHei", "微軟正黑體", sans-serif;
@@ -190,18 +192,18 @@ table.tb td, table.rank td {
   transition: background-color .15s ease;
 }
 table.rank td { text-align: center; }
-table.tb tr:last-child td, table.rank tr:last-child td { border-bottom: 0; }
-table.tb th:last-child, table.tb td:last-child, table.rank th:last-child, table.rank td:last-child { border-right: 0; }
-table.tb tbody tr:nth-child(even) td, table.rank tbody tr:nth-child(even) td { background: #f5f7f3; }
-table.tb tbody tr:hover td, table.rank tbody tr:hover td { background: var(--renju-primary-soft); }
+:is(table.tb, .renju-article table) tr:last-child td, table.rank tr:last-child td { border-bottom: 0; }
+:is(table.tb, .renju-article table) th:last-child, :is(table.tb, .renju-article table) td:last-child, table.rank th:last-child, table.rank td:last-child { border-right: 0; }
+:is(table.tb, .renju-article table) tbody tr:nth-child(even) td, table.rank tbody tr:nth-child(even) td { background: #f5f7f3; }
+:is(table.tb, .renju-article table) tbody tr:hover td, table.rank tbody tr:hover td { background: var(--renju-primary-soft); }
 
 /* 共用連結 */
 a, a:visited { color: var(--renju-link); text-decoration: none; text-underline-offset: 3px; }
 a:hover { color: var(--renju-link-hover); background-color: transparent; text-decoration: underline; text-decoration-thickness: 1px; }
 a:focus-visible { outline: 2px solid var(--renju-primary); outline-offset: 2px; border-radius: 3px; }
-table.tb a, table.rank a, table.tb a:visited, table.rank a:visited { color: var(--renju-link); font-family: "Microsoft JhengHei", "微軟正黑體", sans-serif; font-weight: 400; }
-table.tb a:hover, table.rank a:hover { color: var(--renju-link-hover); background: transparent; text-decoration-color: #a7c3b8; }
-table.tb a:focus-visible, table.rank a:focus-visible { outline: 2px solid var(--renju-primary); outline-offset: 2px; border-radius: 3px; }
+:is(table.tb, .renju-article table) a, table.rank a, :is(table.tb, .renju-article table) a:visited, table.rank a:visited { color: var(--renju-link); font-family: "Microsoft JhengHei", "微軟正黑體", sans-serif; font-weight: 400; }
+:is(table.tb, .renju-article table) a:hover, table.rank a:hover { color: var(--renju-link-hover); background: transparent; text-decoration-color: #a7c3b8; }
+:is(table.tb, .renju-article table) a:focus-visible, table.rank a:focus-visible { outline: 2px solid var(--renju-primary); outline-offset: 2px; border-radius: 3px; }
 
 /* 共用表單 */
 input, select, textarea, button { font-family: inherit; font-size: 1rem; }
@@ -373,8 +375,8 @@ table.rank td.rating-score { color: var(--rating-color, var(--renju-text)); font
 
 @media (max-width: 768px) {
 	body { padding: 78px 12px 24px; }
-	table.tb, table.rank { font-size: 0.95rem; }
-	table.tb th, table.tb td, table.rank th, table.rank td { padding: 7px 9px; }
+	:is(table.tb, .renju-article table), table.rank { font-size: 0.95rem; }
+	:is(table.tb, .renju-article table) th, :is(table.tb, .renju-article table) td, table.rank th, table.rank td { padding: 7px 9px; }
 	input[type="text"], input[type="search"], input[type="email"], input[type="url"], input[type="tel"], input[type="number"], input[type="password"], input[type="date"], input[type="datetime-local"], input[type="month"], input[type="time"], select, textarea { width: 100%; }
 	.player-page table.rank { font-size: 15px; }
 	.player-page table.rank th, .player-page table.rank td { padding: 5px 4px; }

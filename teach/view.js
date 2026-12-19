@@ -43,7 +43,7 @@ const lazy=new IntersectionObserver(entries=>{
 },{rootMargin:'400px'})
 export function article(doc,data){
   lazy.disconnect()
-  const root=el('article','reading')
+  const root=el('article','reading renju-article')
   root.append(el('h1','',doc.title||'未命名教學'))
   for(const b of doc.blocks){
     const section=el('section','part')

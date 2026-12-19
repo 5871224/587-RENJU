@@ -32,16 +32,24 @@ preg_match_all('~href="(/Sched/assets/[a-zA-Z0-9_.-]+\.css)"~',$entry,$styles);
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>教學管理</title>
 <style>
-@layer website, brief;
-@import url("/renju.css") layer(website);
+@layer website, tools, rank;
+@import url("/renju.css?v=20261219lesson") layer(website);
 <?php foreach (array_unique($styles[1]) as $sheet): ?>
-@import url("<?= $sheet ?>") layer(brief);
+@import url("<?= $sheet ?>") layer(tools);
 <?php endforeach; ?>
+@import url("admin.css") layer(rank);
+@layer rank { .renju-article a { all:revert-layer } }
+/* Keep the shared toolbar and rank controls, with site typography in the document. */
+@layer tools {
+  #lesson .renju-article :is(.brief-section-editor,.brief-section-editor-head,.brief-title-input,.brief-rich-editor,.brief-rich-editor *),
+  .lessonDialog .renju-article :is(h1,h2,h3,.rich,.rich *) {
+    all:revert-layer;
+  }
+}
 </style>
-<link rel="stylesheet" href="admin.css">
-<link rel="stylesheet" href="/teach/lesson.css?v=20261219c">
+<link rel="stylesheet" href="/teach/lesson.css?v=20261219e">
 </head><body>
 <?php require __DIR__.'/topbar.php'; ?>
 <main id="lesson" data-lesson-editor="<?= $module[1]??'' ?>" data-token="<?= $_SESSION['teach_token'] ?>">正在載入教學管理…</main>
-<script type="module" src="/teach/admin.js?v=20261219d"></script>
+<script type="module" src="/teach/admin.js?v=20261219e"></script>
 </body></html>

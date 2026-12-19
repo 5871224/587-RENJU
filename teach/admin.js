@@ -1,4 +1,4 @@
-import {app,el,article,link,rich,videoID} from './view.js?v=20261219c'
+import {app,el,article,link,rich,videoID} from './view.js?v=20261219e'
 import {moveBlock} from '/Sched/assets/block-editor-v1.js?v=20261219b'
 import {mountBoard,legacy,readGame,emptyBoard} from './board.js'
 
@@ -246,6 +246,8 @@ function openDoc(value){
   const title=field('教學名稱',doc.title,v=>{doc.title=v;changed()})
   title.className='lessonTitle'
   const host=el('renju-brief-editor')
+  const paper=el('div','renju-article lessonPaper')
+  paper.append(title,host)
   const boards=new Map()
   function convert(b){
     let html=b.html||'',heading=b.title||''
@@ -322,11 +324,11 @@ function openDoc(value){
     changed()
     try{await flush()}catch(e){doc.visible=old;throw e}
   })
-  const top=bar(btn('← 列表',leave),title,categories,toggle,
+  const top=bar(btn('← 列表',leave),categories,toggle,
     btn('匯入',()=>importBlocks(rows=>adapter.append(rows.map(convert)))),
     btn('預覽',()=>popup('預覽').append(article(doc))),
     btn('新增區塊',()=>adapter.add(),'primary'),status)
-  app.replaceChildren(top,host)
+  app.replaceChildren(top,paper)
   paint()
 }
 async function importBlocks(append){
