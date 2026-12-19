@@ -120,7 +120,8 @@ export function mountBoard(host,b,change){
       dot(x,y,27,side===1?'#202326':'#fffdf8','#563e22')
       const last=num && num===path.length
       if(last){ctx.lineWidth=4;dot(x,y,27,null,'#d33427');ctx.lineWidth=2}
-      if(num && b.numbers!==false && num>(b.hide||0))write(num,x,y,side===1?'white':'#12191d',num>99?24:32)
+      const shown=num-(Number(b.numberOffset)||0)
+      if(shown>0 && b.numbers!==false && num>(b.hide||0))write(shown,x,y,side===1?'white':'#12191d',shown>99?24:32)
     }
     d.board.forEach((s,i)=>stone(i,s))
     list.slice(1).forEach((v,i)=>stone(v.move,v.stone,i+1))
@@ -140,7 +141,7 @@ export function mountBoard(host,b,change){
       }
     }
     if(change)notes.value=n.text||''
-    else notes.textContent=n.text||''
+    else notes.textContent=b.comments===false?'':n.text||''
     nav.replaceChildren()
     if(change||b.controls!==false){
       button(nav,'起點',()=>path=[],!path.length)

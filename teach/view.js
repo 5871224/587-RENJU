@@ -1,5 +1,5 @@
 import {sanitizeBriefEditorHtml} from '/Sched/assets/block-editor-v1.js?v=20261219b'
-import {mountBoard} from './board.js'
+import {mountBoard} from './board.js?v=20261219import'
 
 export const app=document.querySelector('#lesson')
 export function el(tag,cls='',text=''){

@@ -55,5 +55,5 @@ preg_match_all('~href="(/Sched/assets/[a-zA-Z0-9_.-]+\.css)"~',$entry,$styles);
 <script src="resource-drag.js?v=20261219d"></script>
 <script src="bottom-scroll.js?v=20261219flow"></script>
 <script src="admin-scroll.js?v=1"></script>
-<script type="module" src="/teach/admin.js?v=20261219edit"></script>
+<script type="module" src="/teach/admin.js?v=20261219import"></script>
 </body></html>

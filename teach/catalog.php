@@ -30,5 +30,5 @@ $menu=file_get_contents(dirname(__DIR__).'/menu.html');
 if (preg_match('~<body[^>]*>(.*)</body>~is',$menu,$matches)) echo $matches[1];
 ?>
 <main id="lesson">正在載入教學…</main>
-<script type="module" src="catalog.js?v=20261219e"></script>
+<script type="module" src="catalog.js?v=20261219import"></script>
 </body></html>

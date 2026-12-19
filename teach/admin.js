@@ -1,5 +1,5 @@
-import {app,el,article,link,rich,videoID} from './view.js?v=20261219e'
-import {mountBoard,legacy,readGame,emptyBoard} from './board.js'
+import {app,el,article,link,rich,videoID} from './view.js?v=20261219import'
+import {mountBoard,legacy,readGame,emptyBoard} from './board.js?v=20261219import'
 
 const types={section:'區塊',text:'文字',heading:'標題',board:'互動棋盤',image:'圖片',table:'表格',line:'分隔線',fold:'摺疊內容',video:'影片'}
 const icons={編輯:'M4 20l4-1L20 7l-3-3L5 16zM14 7l3 3',複製:'M9 9h11v12H9zM15 6V3H3v12h3',刪除:'M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7',拖曳:'M6 7h12M6 12h12M6 17h12',儲存:'m5 12 4 4L19 6',取消:'m6 6 12 12M18 6 6 18'}
@@ -440,10 +440,12 @@ function boardFields(card,b){
   width.min=240;width.max=800
   const hide=field('隱藏前幾手',b.hide||0,v=>{b.hide=+v;draw();changed()},'number')
   hide.min=0;hide.max=225
+  const numberOffset=field('手數從差值後開始',b.numberOffset||0,v=>{b.numberOffset=+v;draw();changed()},'number')
+  numberOffset.min=0;numberOffset.max=225
   card.append(bar(btn('貼上棋譜',()=>{const v=prompt('board587 move 棋譜',b.original||'');if(v)replace(legacy(v),v)}),
     picker('.lib,.5db',async f=>replace(await readGame(f))),
     select([['left','棋盤靠左'],['right','棋盤靠右'],['center','置中'],['pair','兩欄並排'],['grid','三欄並排']],b.layout||'left',v=>{b.layout=v;changed()},'排版')),
-    bar('寬度',width,'編號',field('顯示編號',b.numbers!==false,v=>{b.numbers=v;draw();changed()},'checkbox'),'隱藏前',hide,'手','操作列',field('顯示操作列',b.controls!==false,v=>{b.controls=v;changed()},'checkbox')),
+    bar('寬度',width,'編號',field('顯示編號',b.numbers!==false,v=>{b.numbers=v;draw();changed()},'checkbox'),'隱藏前',hide,'手','編號扣除',numberOffset,'顯示解說',field('顯示解說',b.comments!==false,v=>{b.comments=v;draw();changed()},'checkbox'),'操作列',field('顯示操作列',b.controls!==false,v=>{b.controls=v;changed()},'checkbox')),
     note,board)
   update()
 }
