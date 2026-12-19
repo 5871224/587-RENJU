@@ -221,7 +221,7 @@ function edit(group,index,row = null) {
         table.insertBefore(newBody,body);
         row = newBody.insertRow();
     }
-    const item = index < 0 ? {name:'',url:'',visible:true} : {...group.items[index]};
+    const item = index < 0 ? {name:'',url:''} : {...group.items[index]};
     rowEdit = {row,group,index,target:group,item};
     row.replaceChildren();
     row.classList.add('rank-inline-create-row');
@@ -237,7 +237,6 @@ function edit(group,index,row = null) {
     field(intro,item,'summary','介紹','textarea');
     const caption = field(intro,item,'extra','附加連結文字');
     downloadLink(intro,item,'extraUrl','附加網址',caption);
-    select(grid(),'顯示',['顯示','隱藏'],item.visible ? 0 : 1,i=>item.visible=i===0);
     const bar = grid();
     bar.className = 'actions-cell rank-inline-create-actions';
     finishButtons(bar);
@@ -255,7 +254,6 @@ function settings() {
         const line = make(panel,'div','','group-line');
         field(line,group,'title','分類名稱');
         field(line,group,'intro','分類說明','textarea');
-        field(line,group,'visible','顯示','checkbox');
         field(line,group,'grid','前台四欄排列','checkbox');
         function move(to) {
             groups.splice(i,1);
@@ -275,7 +273,7 @@ function settings() {
     field(panel,state.page,'footer','頁尾說明','textarea');
     const actions = make(panel,'div','','edit-actions');
     button(actions,'新增分類',()=>{
-        groups.push({title:'',intro:'',visible:true,grid:false,items:[]});
+        groups.push({title:'',intro:'',grid:false,items:[]});
         change();
         settings();
     });
@@ -291,7 +289,7 @@ function renderRow(row,group,i) {
     const handle = row.insertCell();
     handle.className = 'resource-drag-cell';
     handle.append(document.getElementById('drag').content.cloneNode(true));
-    const values = [group.title,item.name,item.url,item.version,[item.summary,item.extra].filter(Boolean).join(' '),item.visible ? '顯示' : '隱藏'];
+    const values = [group.title,item.name,item.url,item.version,[item.summary,item.extra].filter(Boolean).join(' ')];
     values.forEach(value=>{
         const cell = row.insertCell();
         cell.textContent = value;

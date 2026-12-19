@@ -8,7 +8,6 @@ return <<<'JSON'
       "title": "打譜下棋程式",
       "intro": "",
       "grid": false,
-      "visible": true,
       "items": [
         {
           "name": "Renlib",
@@ -16,8 +15,7 @@ return <<<'JSON'
           "version": "3.7",
           "summary": "最普及的打譜程式",
           "extra": "",
-          "extraUrl": "",
-          "visible": true
+          "extraUrl": ""
         },
         {
           "name": "Renjulibviewer",
@@ -25,8 +23,7 @@ return <<<'JSON'
           "version": "v2",
           "summary": "日本棋手中山智晴做的打譜程式，可讀lib和db格式棋譜，有中文界面",
           "extra": "Android版",
-          "extraUrl": "/program/0/renjulibviewer20251209.apk",
-          "visible": true
+          "extraUrl": "/program/0/renjulibviewer20251209.apk"
         },
         {
           "name": "愛五子棋打譜程式",
@@ -34,8 +31,7 @@ return <<<'JSON'
           "version": "2.2",
           "summary": "好用的打譜工具，為連珠終結者去掉部份功能的版本，有些防毒軟體偵測有問題",
           "extra": "",
-          "extraUrl": "",
-          "visible": true
+          "extraUrl": ""
         },
         {
           "name": "連珠終結者",
@@ -43,8 +39,7 @@ return <<<'JSON'
           "version": "2008",
           "summary": "革命性的研棋軟體，解壓後執行2008.exe",
           "extra": "",
-          "extraUrl": "",
-          "visible": true
+          "extraUrl": ""
         },
         {
           "name": "奕心",
@@ -52,8 +47,7 @@ return <<<'JSON'
           "version": "",
           "summary": "棋力極強，有高段實力，下載＞界面+引擎＞弈心2017",
           "extra": "",
-          "extraUrl": "",
-          "visible": true
+          "extraUrl": ""
         },
         {
           "name": "SFC連珠",
@@ -61,8 +55,7 @@ return <<<'JSON'
           "version": "",
           "summary": "日文五子棋遊戲，除和電腦對奕外，也有詰棋可以練習\n把SF4154.078\n拖拽到nes9xwcn.exe",
           "extra": "",
-          "extraUrl": "",
-          "visible": true
+          "extraUrl": ""
         },
         {
           "name": "Rapfi",
@@ -70,8 +63,7 @@ return <<<'JSON'
           "version": "230112",
           "summary": "計算力已超越人腦，製譜功能可取代連珠終結者",
           "extra": "",
-          "extraUrl": "",
-          "visible": true
+          "extraUrl": ""
         },
         {
           "name": "EXCEL瑞士制程式",
@@ -79,8 +71,7 @@ return <<<'JSON'
           "version": "250506",
           "summary": "站長寫的瑞士制程式，需在EXCEL 2010或更新的版本上執行\n抽籤、賽程、算分、排名全自動，也可手動修改賽程，可處理選手中途棄賽，另可排循環賽程\n支援五子棋、象棋、圍棋輔分算法",
           "extra": "線上版",
-          "extraUrl": "/Sched/",
-          "visible": true
+          "extraUrl": "/Sched/"
         }
       ]
     }

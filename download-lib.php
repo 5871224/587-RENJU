@@ -21,16 +21,14 @@ function downloadPage(array $input, bool $public = false): array
     $page = ['intro'=>$read($input,'intro'), 'footer'=>$read($input,'footer'), 'groups'=>[]];
     if (!is_array($input['groups'] ?? null)) throw new InvalidArgumentException('缺少分類資料。');
     foreach ($input['groups'] as $group) {
-        if (!is_array($group['items'] ?? null) || !is_bool($group['visible'] ?? null) || !is_bool($group['grid'] ?? null)) {
+        if (!is_array($group['items'] ?? null) || !is_bool($group['grid'] ?? null)) {
             throw new InvalidArgumentException('分類格式錯誤。');
         }
-        if ($public && !$group['visible']) continue;
         $g = ['title'=>$read($group,'title',true), 'intro'=>$read($group,'intro'),
-              'visible'=>$group['visible'], 'grid'=>$group['grid'], 'items'=>[]];
+              'grid'=>$group['grid'], 'items'=>[]];
         foreach ($group['items'] as $row) {
-            if (!is_bool($row['visible'] ?? null)) throw new InvalidArgumentException('項目格式錯誤。');
-            if ($public && !$row['visible']) continue;
-            $item = ['visible'=>$row['visible']];
+            if (!is_array($row)) throw new InvalidArgumentException('項目格式錯誤。');
+            $item = [];
             foreach (['name','url','version','summary','extra','extraUrl'] as $key) {
                 $item[$key] = $read($row, $key, $key === 'name' || $key === 'url');
             }
