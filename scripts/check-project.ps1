@@ -311,3 +311,6 @@ foreach ($required in @('SCRIPT_NAME', 'htmlspecialchars', 'ENT_QUOTES', "`$_POS
 }
 
 Write-Host "Checked $($phpFiles.Count) PHP files; Swiss regression and public source security controls are present."
+
+node scripts/check-teaching.mjs
+if ($LASTEXITCODE -ne 0) { throw 'Teaching board compatibility failed.' }

@@ -16,8 +16,8 @@ $rankTopbarItems = [
     'meijin' => '名人',
     'site-notices' => '首頁訊息',
     'site-resources' => '線上資源',
-    'downloads' => '下載管理',
     'site-rules' => '規則內容',
+    'downloads' => '下載管理',
 ];
 ?>
 <header class="topbar">
@@ -26,6 +26,7 @@ $rankTopbarItems = [
         <?php foreach ($rankTopbarItems as $key => $title): ?>
         <a class="<?= $rankTopbarCurrent === $key ? 'active' : '' ?>" href="./?view=<?= rawurlencode($key) ?>"><?= htmlspecialchars($title, ENT_QUOTES, 'UTF-8') ?></a>
         <?php endforeach; ?>
+        <a class="<?= $rankTopbarCurrent === 'teaching' ? 'active' : '' ?>" href="teaching.php">教學管理</a>
         <a class="<?= $rankTopbarCurrent === 'rating-tools' ? 'active' : '' ?>" href="./?view=rating-tools">等級分工具</a>
         <a class="swiss<?= $rankTopbarCurrent === 'swiss' ? ' active' : '' ?>" href="swiss.php">瑞士制戰績</a>
     </nav>
