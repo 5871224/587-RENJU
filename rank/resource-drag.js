@@ -39,6 +39,10 @@
         saving = true;
         table.classList.add('resource-saving');
         try {
+            if (table.dataset.reorderView === 'downloads') {
+                await window.saveDownloadOrder(category, ids);
+                return;
+            }
             const data = new FormData();
             data.append('view', view);
             data.append('action', action);
@@ -65,7 +69,7 @@
     }
 
     tbody.addEventListener('pointerdown', function (event) {
-        if (saving || event.button !== 0 || !event.target.closest('.resource-drag-handle')) return;
+        if (table.dataset.editing || saving || event.button !== 0 || !event.target.closest('.resource-drag-handle')) return;
         const row = rowOf(event.target);
         if (!row) return;
         armed = row;
@@ -119,7 +123,7 @@
 
     // Keyboard alternative for the same first-column handle.
     tbody.addEventListener('keydown', function (event) {
-        if (saving || !['ArrowUp', 'ArrowDown'].includes(event.key)) return;
+        if (table.dataset.editing || saving || !['ArrowUp', 'ArrowDown'].includes(event.key)) return;
         if (!event.target.matches('.resource-drag-handle')) return;
         const row = rowOf(event.target);
         if (!row) return;

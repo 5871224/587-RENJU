@@ -64,5 +64,41 @@ function loadDownloadPage(PDO $db, bool $public = false): array
             ON DUPLICATE KEY UPDATE id=id')->execute([json_encode($page,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR)]);
         $row = $db->query($sql)->fetch(PDO::FETCH_ASSOC);
     }
-    return ['revision'=>(int)$row['revision'], 'page'=>downloadPage(json_decode($row['content'],true,32,JSON_THROW_ON_ERROR),$public)];
+    $page = json_decode($row['content'],true,32,JSON_THROW_ON_ERROR);
+    // Keep the pre-migration document in row 2. Both public and admin use row 1.
+    $groups = array_values(array_filter($page['groups'], static function ($group) {
+        if (!in_array(trim($group['title']), ['棋譜','下載棋譜','棋譜下載'], true)) return true;
+        foreach ($group['items'] as $entry) {
+            if (str_starts_with($entry['url'], '/program/1/')) return false;
+        }
+        return true;
+    }));
+    if (count($groups) !== count($page['groups'])) {
+        $page['groups'] = $groups;
+        if (str_starts_with($page['footer'], '流星、疏星、長星，這三個開局')) $page['footer'] = '';
+        foreach ($page['groups'] as &$group) {
+            foreach ($group['items'] as &$item) {
+                $item['summary'] = str_replace('最下方的棋譜即是它的產物，', '', $item['summary']);
+            }
+            unset($item);
+        }
+        unset($group);
+        $content = json_encode(downloadPage($page),JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE);
+        $db->beginTransaction();
+        try {
+            $update = $db->prepare('UPDATE SITE_DOWNLOAD_PAGE SET content=?,revision=revision+1 WHERE id=1 AND revision=?');
+            $update->execute([$content,$row['revision']]);
+            if ($update->rowCount()) {
+                $db->prepare('INSERT INTO SITE_DOWNLOAD_PAGE(id,revision,content) VALUES(2,?,?) ON DUPLICATE KEY UPDATE id=id')
+                    ->execute([$row['revision'],$row['content']]);
+            }
+            $db->commit();
+        } catch (Throwable $e) {
+            if ($db->inTransaction()) $db->rollBack();
+            throw $e;
+        }
+        $row = $db->query($sql)->fetch(PDO::FETCH_ASSOC);
+        $page = json_decode($row['content'],true,32,JSON_THROW_ON_ERROR);
+    }
+    return ['revision'=>(int)$row['revision'], 'page'=>downloadPage($page,$public)];
 }

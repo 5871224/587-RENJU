@@ -17,7 +17,6 @@ $rankTopbarItems = [
     'site-notices' => '首頁訊息',
     'site-resources' => '線上資源',
     'site-rules' => '規則內容',
-    'downloads' => '下載管理',
 ];
 ?>
 <header class="topbar">

@@ -51,27 +51,46 @@ try {
 <html lang="zh-Hant"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>下載管理｜台灣連珠排名管理</title>
+<title>程式下載｜線上資源</title>
 <link rel="stylesheet" href="../renju.css?v=20261109buttons1">
 <link rel="stylesheet" href="admin.css?v=20261109buttons1">
-<link rel="stylesheet" href="downloads.css?v=3">
+<link rel="stylesheet" href="table-tools.css?v=20261024a">
+<link rel="stylesheet" href="downloads.css?v=4">
 </head><body>
-<?php $rankTopbarActive = 'downloads'; require __DIR__.'/topbar.php'; ?>
-<main class="main" id="editor">
-    <div class="hero"><h1>下載管理</h1><a class="btn" href="/program.htm" target="_blank" rel="noopener">查看前台</a></div>
-    <form id="download-form" data-part="<?= DOWNLOAD_PART ?>" data-limit="<?= DOWNLOAD_LIMIT ?>" data-accept="<?= '.'.implode(',.', DOWNLOAD_TYPES) ?>" data-token="<?= $_SESSION['download_csrf'] ?>">
-        <div id="fields"></div>
-        <div class="download-actions">
-            <button class="btn" type="button" id="add-group">新增分類</button>
-            <span role="status" id="status"></span>
-            <button class="btn primary" type="submit">儲存變更</button>
+<div class="app">
+<?php $rankTopbarActive = 'site-resources'; require __DIR__.'/topbar.php'; ?>
+<main class="main">
+<form class="panel" id="download-form" data-part="<?= DOWNLOAD_PART ?>" data-limit="<?= DOWNLOAD_LIMIT ?>" data-accept="<?= '.'.implode(',.', DOWNLOAD_TYPES) ?>" data-token="<?= $_SESSION['download_csrf'] ?>">
+    <?php $resourceTab = 'downloads'; require __DIR__.'/resource-tabs.php'; ?>
+    <div class="panel-head">
+        <h2>程式下載</h2>
+        <div class="panel-tools">
+            <button type="button" class="btn primary" id="add-item">＋ 新增</button>
+            <button type="button" class="btn" id="settings">分類及頁面說明</button>
+            <a class="btn" href="/program.htm" target="_blank" rel="noopener">查看前台</a>
         </div>
-    </form>
+    </div>
+        <div id="fields"></div>
+        <div class="table-wrap">
+            <table class="data resource-draggable" data-reorder-view="downloads" aria-label="程式下載">
+                <thead><tr><th data-no-sort="1">排序</th><th>分類</th><th>名稱</th><th>連結網址</th><th>版本</th><th>介紹</th><th>說明</th><th>顯示</th><th>操作</th></tr></thead>
+                <tbody></tbody>
+            </table>
+        </div>
+        <div id="empty" class="empty" hidden>目前沒有資料。</div>
+</form>
 </main>
+<div id="status" role="status" hidden></div>
+</div>
+<template id="drag"><button class="resource-drag-handle" type="button" aria-label="拖曳以調整排序" title="拖曳調整排序"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 7h12M6 12h12M6 17h12"/></svg></button></template>
+<template id="edit"><?= rankActionIcon('edit') ?></template>
 <template id="up"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 15l7-7 7 7"/></svg></template>
 <template id="down"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></template>
 <template id="upload"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V3m-6 6 6-6 6 6M4 15v5h16v-5"/></svg></template>
 <template id="trash"><?= rankActionIcon('delete') ?></template>
 <script id="initial" type="application/json"><?= json_encode($document,JSON_HEX_TAG|JSON_THROW_ON_ERROR) ?></script>
-<script src="downloads.js?v=3"></script>
+<script src="downloads.js?v=4"></script>
+<script src="table-tools.js?v=20261023e"></script>
+<script src="bottom-scroll.js?v=20261024a"></script>
+<script src="resource-drag.js?v=20261219"></script>
 </body></html>

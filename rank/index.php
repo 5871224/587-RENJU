@@ -165,7 +165,11 @@ $ratingTools = [
 ];
 
 $view = isset($_POST['view']) ? (string)$_POST['view'] : (isset($_GET['view']) ? (string)$_GET['view'] : 'players');
-if ($view === 'downloads') {
+if ($view === 'downloads' && $_SERVER['REQUEST_METHOD'] === 'GET') {
+    header('Location: ./?view=site-resources&tab=downloads');
+    exit;
+}
+if ($view === 'downloads' || ($view === 'site-resources' && ($_GET['tab'] ?? '') === 'downloads')) {
     require __DIR__ . '/downloads.php';
     exit;
 }
@@ -652,6 +656,7 @@ try {
     <?php require __DIR__ . '/rule-tree-panel.php'; ?>
 <?php elseif ($current): ?>
     <section class="panel">
+        <?php if ($view === 'site-resources') { $resourceTab = 'sites'; require __DIR__.'/resource-tabs.php'; } ?>
         <div class="panel-head">
             <h2><?= h($current['title']) ?></h2>
             <div class="panel-tools">
@@ -824,7 +829,7 @@ try {
 <script src="inline-create.js?v=20261023b"></script>
 <script src="bottom-scroll.js?v=20261024a"></script>
 <script src="pagination.js?v=20261023d"></script>
-<?php if ($view === 'site-resources'): ?><script src="resource-drag.js?v=20261023d"></script><?php endif; ?>
+<?php if ($view === 'site-resources'): ?><script src="resource-drag.js?v=20261219"></script><?php endif; ?>
 <?php if ($view === 'site-rules'): ?><script src="../rule-tree-connectors.js?v=20261024e"></script><script src="../rule-tree-content.js?v=20261024d"></script><script src="rule-tree-admin.js?v=20261024h"></script><?php endif; ?>
 </body>
 </html>
