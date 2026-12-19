@@ -1,111 +1,99 @@
 <?php
 declare(strict_types=1);
 require_once dirname(__DIR__).'/site-content-lib.php';
+require_once dirname(__DIR__).'/download-lib.php';
 
-const RESOURCE_SITES = ['learning'=>'學習網站', 'playing'=>'下棋網站'];
-
-function resourceSites(PDO $db, bool $lock = false): array
+// One import, retaining the original site and download records as a backup.
+function importResourcePage(PDO $db): void
 {
-    $sql = "SELECT id,category,title,url,language,description_html,sort_order,is_visible
-            FROM SITE_RESOURCE ORDER BY FIELD(category,'learning','playing'),sort_order,id";
-    $sites = [];
-    foreach ($db->query($sql.($lock ? ' FOR UPDATE' : ''))->fetchAll(PDO::FETCH_ASSOC) as $r) {
-        $sites[(int)$r['id']] = [
-            'id'=>(int)$r['id'], 'category'=>$r['category'], 'name'=>$r['title'], 'url'=>$r['url'],
-            'version'=>$r['language'], 'summary'=>$r['description_html'],
-            'position'=>(int)$r['sort_order'], 'visible'=>(bool)$r['is_visible']
+    siteContentEnsureTables($db);
+    $page = loadDownloadPage($db)['page'];
+    foreach ($page['groups'] as $index=>&$group) {
+        $group['key'] = $index === 0 ? 'programs' : 'programs-'.$index;
+    }
+    unset($group);
+    $sites = ['learning'=>[], 'playing'=>[]];
+    $rows = $db->query('SELECT category,title,url,language,description_html,is_visible FROM SITE_RESOURCE ORDER BY sort_order,id');
+    foreach ($rows->fetchAll(PDO::FETCH_ASSOC) as $row) {
+        $sites[$row['category']][] = [
+            'name'=>$row['title'], 'url'=>$row['url'], 'version'=>$row['language'],
+            'summary'=>$row['description_html'], 'html'=>true, 'visible'=>(bool)$row['is_visible']
         ];
     }
-    return $sites;
+    $slots = $page['siteSlots'] ?? ['learning'=>0,'playing'=>1];
+    asort($slots);
+    foreach ($slots as $key=>$index) {
+        $group = ['key'=>$key,'title'=>$key==='learning'?'學習網站':'下棋網站',
+                  'items'=>$sites[$key], 'grid'=>false, 'intro'=>''];
+        array_splice($page['groups'],$index,0,[$group]);
+    }
+    unset($page['siteSlots']);
+    $content = json_encode(validateResourcePage($page),JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE);
+    $db->exec('CREATE TABLE IF NOT EXISTS SITE_RESOURCE_PAGE (
+        id TINYINT UNSIGNED PRIMARY KEY, revision INT UNSIGNED NOT NULL,
+        content MEDIUMTEXT NOT NULL, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
+    $db->prepare('INSERT INTO SITE_RESOURCE_PAGE(id,revision,content) VALUES(1,1,?)
+        ON DUPLICATE KEY UPDATE id=id')->execute([$content]);
 }
 
-function siteStamp(array $sites): string
+function validateResourcePage(array $input): array
 {
-    return hash('sha256',json_encode($sites,JSON_THROW_ON_ERROR));
+    $page = downloadPage($input);
+    unset($page['siteSlots']);
+    $keys = [];
+    foreach ($page['groups'] as $i=>&$group) {
+        $key = $input['groups'][$i]['key'] ?? '';
+        if (!is_string($key) || !preg_match('/^[a-z0-9-]+$/D',$key) || isset($keys[$key])) {
+            throw new InvalidArgumentException('分類識別碼錯誤，請重新整理。');
+        }
+        $keys[$key] = true;
+        $group['key'] = $key;
+        foreach ($group['items'] as $j=>&$item) {
+            $source = $input['groups'][$i]['items'][$j];
+            $item['visible'] = ($source['visible'] ?? true) !== false;
+            $item['html'] = ($source['html'] ?? false) === true;
+            if ($item['html']) $item['summary'] = siteContentSanitizeHtml($item['summary']);
+        }
+        unset($item);
+    }
+    unset($group);
+    if (!$keys) throw new InvalidArgumentException('至少需要一個分類。');
+    return $page;
 }
 
 function resourceDocument(PDO $db): array
 {
-    siteContentEnsureTables($db);
-    $doc = loadDownloadPage($db);
-    $sites = resourceSites($db);
-    $doc['sitesStamp'] = siteStamp($sites);
-    $slots = $doc['page']['siteSlots'] ?? ['learning'=>0,'playing'=>1];
-    asort($slots);
-    unset($doc['page']['siteSlots']);
-    foreach ($slots as $key=>$slot) {
-        $title = RESOURCE_SITES[$key];
-        $category = ['site'=>$key,'title'=>$title,'items'=>array_values(array_filter($sites,
-            static fn($item)=>$item['category']===$key))];
-        array_splice($doc['page']['groups'],$slot,0,[$category]);
+    $sql = 'SELECT revision,content FROM SITE_RESOURCE_PAGE WHERE id=1';
+    try {
+        $row = $db->query($sql)->fetch(PDO::FETCH_ASSOC);
+    } catch (PDOException $e) {
+        if ($e->getCode() !== '42S02') throw $e;
+        $row = false;
     }
-    return $doc;
+    if (!$row) {
+        importResourcePage($db);
+        $row = $db->query($sql)->fetch(PDO::FETCH_ASSOC);
+    }
+    return ['revision'=>(int)$row['revision'],'page'=>json_decode($row['content'],true,32,JSON_THROW_ON_ERROR)];
+}
+
+function publicResourceGroups(PDO $db): array
+{
+    $result = [];
+    foreach (resourceDocument($db)['page']['groups'] as $group) {
+        $group['items'] = array_values(array_filter($group['items'],static fn($item)=>$item['visible']));
+        if ($group['items']) $result[] = $group;
+    }
+    return $result;
 }
 
 function saveResources(PDO $db, array $input): array
 {
-    $page = $input['page'];
-    if (!is_array($page['groups'] ?? null)) throw new InvalidArgumentException('缺少分類。');
-    $siteGroups = [];
-    $page['siteSlots'] = [];
-    foreach ($page['groups'] as $i=>$group) {
-        if (!isset($group['site'])) continue;
-        $siteGroups[] = $group;
-        $page['siteSlots'][$group['site']] = $i;
-        unset($page['groups'][$i]);
-    }
-    $page['groups'] = array_values($page['groups']);
-    if (count($siteGroups)!==count(RESOURCE_SITES) || array_diff_key(RESOURCE_SITES,$page['siteSlots'])) {
-        throw new InvalidArgumentException('請重新整理線上資源後再儲存。');
-    }
-    $content = json_encode(downloadPage($page),JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE);
-    $db->beginTransaction();
-    try {
-        $old = resourceSites($db,true);
-        if (($input['sitesStamp'] ?? '') !== siteStamp($old)) throw new RuntimeException('stale',409);
-        $save = $db->prepare('UPDATE SITE_DOWNLOAD_PAGE SET content=?,revision=revision+1 WHERE id=1 AND revision=?');
-        $save->execute([$content,$input['revision']]);
-        if (!$save->rowCount()) throw new RuntimeException('stale',409);
-        $update = $db->prepare('UPDATE SITE_RESOURCE SET category=?,title=?,url=?,language=?,description_html=?,sort_order=?,is_visible=? WHERE id=?');
-        $insert = $db->prepare('INSERT INTO SITE_RESOURCE (category,title,url,language,description_html,sort_order,is_visible) VALUES(?,?,?,?,?,?,?)');
-        foreach ($siteGroups as $group) {
-            foreach ($group['items'] as $offset=>$item) {
-                $item['position'] = $offset+1;
-                $id = (int)($item['id'] ?? 0);
-                if ($id && !isset($old[$id])) throw new InvalidArgumentException('網站項目重複或不存在。');
-                $before = $old[$id] ?? null;
-                unset($old[$id]);
-                $item['category'] = $group['site'];
-                if ($before && array_replace($before,['position'=>$item['position']]) === $item) {
-                    if ($before['position'] !== $item['position']) {
-                        $db->prepare('UPDATE SITE_RESOURCE SET sort_order=? WHERE id=?')->execute([$item['position'],$id]);
-                    }
-                    continue;
-                }
-                $url = trim($item['url']);
-                $title = trim($item['name']);
-                if ($title === '' || ($url !== ($before['url'] ?? null) && !siteContentSafeUrl($url,false))) {
-                    throw new InvalidArgumentException('請填寫網站名稱及完整的 HTTP 或 HTTPS 網址。');
-                }
-                $html = $item['summary'] ?? '';
-                if ($html !== ($before['summary'] ?? null)) $html = siteContentSanitizeHtml($html);
-                $values = [$group['site'],$title,$url,$item['version'] ?? '',$html,(int)$item['position'],(int)($item['visible'] ?? true)];
-                if ($id) $update->execute([...$values,$id]);
-                else $insert->execute($values);
-            }
-        }
-        if ($old) {
-            if (count($old)!==1 || array_key_first($old)!==($input['deleteSite'] ?? null)) {
-                throw new InvalidArgumentException('網站資料不完整，已取消儲存。');
-            }
-            $db->prepare('DELETE FROM SITE_RESOURCE WHERE id=?')->execute([array_key_first($old)]);
-        }
-        $stamp = siteStamp(resourceSites($db));
-        $db->commit();
-        return ['revision'=>$input['revision']+1,'sitesStamp'=>$stamp];
-    } catch (Throwable $error) {
-        if ($db->inTransaction()) $db->rollBack();
-        if ($error->getCode() === 409) throw new InvalidArgumentException('資料已更新，請重新整理後再試。');
-        throw $error;
-    }
+    $page = validateResourcePage($input['page']);
+    $content = json_encode($page,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE);
+    $save = $db->prepare('UPDATE SITE_RESOURCE_PAGE SET content=?,revision=revision+1 WHERE id=1 AND revision=?');
+    $save->execute([$content,$input['revision']]);
+    if (!$save->rowCount()) throw new InvalidArgumentException('資料已更新，請重新整理後再試。');
+    return ['revision'=>$input['revision']+1];
 }

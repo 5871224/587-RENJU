@@ -49,7 +49,7 @@ try {
 <link rel="stylesheet" href="../renju.css?v=20261109buttons1">
 <link rel="stylesheet" href="admin.css?v=20261219resource">
 <link rel="stylesheet" href="table-tools.css?v=20261024a">
-<link rel="stylesheet" href="downloads.css?v=11">
+<link rel="stylesheet" href="downloads.css?v=12">
 </head><body>
 <div class="app">
 <?php $rankTopbarActive = 'site-resources'; require __DIR__.'/topbar.php'; ?>
@@ -58,13 +58,9 @@ try {
     <div class="panel-head">
         <h2>線上資源</h2>
         <div class="panel-tools">
-            <button type="button" class="btn primary" id="add-item">＋ 新增網站</button>
-            <button type="button" class="btn primary" id="add-program">＋ 新增程式</button>
-            <button type="button" class="btn" id="settings">下載頁設定</button>
-            <a class="btn" href="/program.htm" target="_blank" rel="noopener">查看下載頁</a>
+            <button type="button" class="btn primary" id="add-item">＋ 新增</button>
         </div>
     </div>
-        <div id="fields"></div>
         <div class="table-wrap">
             <table class="data resource-draggable" data-reorder-view="resources" aria-label="線上資源">
                 <thead><tr><th>分類</th><th data-no-sort="1">排序</th><th>名稱</th><th>連結網址</th><th>語言／版本</th><th>介紹</th><th>操作</th></tr></thead>
@@ -83,6 +79,6 @@ try {
 <script id="initial" type="application/json"><?= json_encode($document,JSON_HEX_TAG|JSON_THROW_ON_ERROR) ?></script>
 <script src="table-tools.js?v=20261023e"></script>
 <script src="bottom-scroll.js?v=20261024a"></script>
-<script src="resource-drag.js?v=20261219c"></script>
-<script src="downloads.js?v=11"></script>
+<script src="resource-drag.js?v=20261219d"></script>
+<script src="downloads.js?v=12"></script>
 </body></html>

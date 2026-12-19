@@ -4,11 +4,6 @@
 #download-form .rank-inline-create-row textarea { min-height:78px; }
 #download-form th:nth-child(4), #download-form tbody tr:not(.rank-inline-create-row) td:nth-child(4) { width:165px; }
 #download-form .resource-link { display:block; width:149px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; text-decoration:underline; text-underline-offset:2px; }
-#download-form .edit-field { display:grid; align-content:start; gap:5px; min-width:0; font-size:13px; font-weight:600; }
-#download-form .edit-field textarea { min-height:74px; font:inherit; font-weight:400; }
-#download-form .group-line { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:14px 0; }
-#download-form .group-line .edit-field { flex:1 1 180px; }
-#download-form .check { display:inline-flex; gap:5px; align-items:center; }
 #download-form .icon-action:disabled { opacity:.4; }
 #status.rank-toast { display:block; pointer-events:none; }
 #status.rank-toast--error { color:var(--danger); }
@@ -23,3 +18,7 @@
 #download-form .icon-action { --rank-action-size:27px; --rank-icon-size:16px; }
 #download-form .resource-category .resource-drag-handle { color:var(--primary); }
 #download-form tr.resource-drop-before td, #download-form tr.resource-drop-after td { background-color:#e0f2fe; }
+#download-form .category-label { gap:5px; }
+#download-form .category-edit { display:grid; grid-template-columns:1fr 1fr; gap:5px; }
+#download-form .category-edit input { grid-column:1/-1; width:100%; min-width:0; padding:7px; font:inherit; border:1px solid #b8c9d9; border-radius:6px; }
+#download-form .category-edit .btn { min-height:32px; padding:4px 8px; font-size:13px; }

@@ -22,8 +22,17 @@ try {
     $db = connectDatabase('renjuorg_587');
     siteContentEnsureTables($db);
     if ($kind === 'resources') {
-        $rows = $db->query('SELECT category,title,url,language,description_html,sort_order FROM SITE_RESOURCE WHERE is_visible=1 ORDER BY FIELD(category,\'learning\',\'playing\'),sort_order,id')->fetchAll(PDO::FETCH_ASSOC);
-        echo json_encode(['resources' => $rows], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+        require_once dirname(__DIR__).'/rank/resource-data.php';
+        $groups = publicResourceGroups($db);
+        $rows = [];
+        foreach ($groups as $group) {
+            foreach ($group['items'] as $order=>$item) {
+                $rows[] = ['category'=>$group['key'],'title'=>$item['name'],'url'=>$item['url'],
+                    'language'=>$item['version'],'sort_order'=>$order+1,
+                    'description_html'=>$item['html'] ? $item['summary'] : nl2br(htmlspecialchars($item['summary'],ENT_QUOTES,'UTF-8'))];
+            }
+        }
+        echo json_encode(['groups'=>$groups,'resources'=>$rows], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
     } elseif ($kind === 'rule_tree') {
         // The helper excludes hidden nodes and orphaned children.
         $rows = $db->query('SELECT id,parent_id,title,note,content_text

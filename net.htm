@@ -4,7 +4,7 @@
 <head>
 	<meta charset="UTF-8" />
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
-	<title>網站</title>
+	<title>線上資源</title>
 	<link href="renju.css?v=20261109buttons1" rel="stylesheet" type="text/css">
 
 	<script src="/js/jquery-3.7.1.min.js"></script>
@@ -15,50 +15,15 @@
 		});
 	</script>
 
-    <script>
-        // 保留原本靜態表格作為資料庫暫時不可用時的備援。
-        document.addEventListener('DOMContentLoaded', async function () {
-            try {
-                const response = await fetch('api/site-content.php?kind=resources', { cache: 'no-store' });
-                if (!response.ok) return;
-                const data = await response.json();
-                if (!Array.isArray(data.resources)) return;
-                const tables = document.querySelectorAll('table.rank');
-                const groups = ['learning', 'playing'];
-                groups.forEach(function (group, index) {
-                    const table = tables[index];
-                    if (!table) return;
-                    const body = table.tBodies[0];
-                    if (!body) return;
-                    while (body.rows.length > 1) body.deleteRow(1);
-                    data.resources.filter(item => item.category === group).forEach(function (item) {
-                        if (!/^https?:\/\//i.test(String(item.url || ''))) return;
-                        const row = body.insertRow();
-                        const nameCell = row.insertCell();
-                        const link = document.createElement('a');
-                        link.href = item.url;
-                        link.target = '_blank';
-                        link.rel = 'noopener noreferrer';
-                        link.textContent = item.title || '';
-                        nameCell.appendChild(link);
-                        const language = row.insertCell();
-                        language.className = 'text-center';
-                        language.textContent = item.language || '';
-                        row.insertCell().innerHTML = item.description_html || '';
-                    });
-                });
-            } catch (error) {
-                console.warn('線上資源使用原始內容作為備援。', error);
-            }
-        });
-    </script>
 </head>
-
 <body>
-	<div id="myDiv"></div>
-
-	<h1>線上資源</h1>
-	<hr>
+    <div id="myDiv"></div>
+    <h1>線上資源</h1>
+    <hr>
+    <main id="resources" aria-live="polite">載入中…</main>
+    <script src="/downloads.js?v=3"></script>
+    <!-- Initial import only. siteContentSeed reads these tables on a new installation. -->
+    <template id="site-resource-seed">
 	<h2>學習網站</h2>
 	<table class="rank">
 		<tr>
@@ -240,6 +205,6 @@
 			<td>可下普規、日規、三手交換、山口規，不用註冊也可玩</td>
 		</tr>
 	</table>
+    </template>
 </body>
-
 </html>

@@ -1,48 +1,53 @@
 'use strict';
-function renderDownloads(page) {
+function renderResources(groups) {
     const output = document.createDocumentFragment();
-    function add(parent, tag, value = '', url = '') {
+    function add(parent,tag,text='') {
         const el = document.createElement(tag);
-        el.textContent = value;
-        if (url) el.href = url;
-        if (value.includes('\n')) el.style.whiteSpace = 'pre-line';
+        el.textContent = text;
         parent.append(el);
         return el;
     }
-    if (page.intro) add(output,'p',page.intro);
-    for (const group of page.groups) {
-        add(output,'h2',group.title);
+    function link(parent,title,url) {
+        const anchor = add(parent,'a',title);
+        anchor.href = url;
+        if (url.startsWith('/program/0/') || url.startsWith('/download-file.php?id=')) {
+            anchor.download = '';
+        } else {
+            anchor.target = '_blank';
+            anchor.rel = 'noopener noreferrer';
+        }
+    }
+    for (const group of groups) {
+        add(output,'h2',group.title).id = group.key;
         if (group.intro) add(output,'p',group.intro);
         const table = add(output,'table');
         table.className = 'rank';
-        if (!group.grid) {
-            const head = table.createTHead().insertRow();
-            for (const title of ['名稱','版本','簡介']) add(head,'th',title);
-        }
+        const head = table.createTHead().insertRow();
+        for (const title of ['名稱','語言／版本','介紹']) add(head,'th',title);
         const body = table.createTBody();
-        let row;
-        group.items.forEach((item,i) => {
-            if (!group.grid || i % 4 === 0) row = body.insertRow();
-            add(row.insertCell(),'a',item.name,item.url);
-            if (group.grid) return;
+        for (const item of group.items) {
+            const row = body.insertRow();
+            link(row.insertCell(),item.name,item.url);
             const version = row.insertCell();
             version.className = 'text-center';
             version.textContent = item.version;
             const summary = row.insertCell();
-            add(summary,'span',item.summary);
+            summary.style.whiteSpace = 'pre-line';
+            if (item.html) summary.innerHTML = item.summary; // Sanitized by validateResourcePage
+            else summary.textContent = item.summary;
             if (item.extraUrl) {
                 summary.append(' ');
-                add(summary,'a',item.extra,item.extraUrl);
+                link(summary,item.extra,item.extraUrl);
             }
-        });
-        if (group.grid && row) while (row.cells.length < 4) row.insertCell();
+        }
     }
-    if (page.footer) add(output,'p',page.footer);
-    document.getElementById('downloads').replaceChildren(output);
+    const main = document.getElementById('resources');
+    main.replaceChildren(output);
+    if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
 }
-fetch('/downloads.php').then(response => {
-    if (!response.ok) throw new Error('Download page unavailable');
+fetch('/api/site-content.php?kind=resources',{cache:'no-store'}).then(response=>{
+    if (!response.ok) throw new Error('Resource list unavailable');
     return response.json();
-}).then(renderDownloads).catch(() => {
-    document.getElementById('downloads').textContent = '下載資料載入失敗，請重新整理。';
+}).then(data=>renderResources(data.groups)).catch(()=>{
+    document.getElementById('resources').textContent='線上資源載入失敗，請重新整理。';
 });

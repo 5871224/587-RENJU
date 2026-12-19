@@ -25,7 +25,7 @@ window.bindResourceDrag = function(table,move) {
         });
         drag.mark?.classList.remove('resource-drop-before','resource-drop-after');
         drag.target = null;
-        if (target && target!==source && (whole ? key(target)!==key(source) : key(target)===key(source))) {
+        if (target && target!==source && (!whole || key(target)!==key(source))) {
             const region = whole ? rows.filter(row=>key(row)===key(target)) : [target];
             const first = region[0], last = region[region.length-1];
             const after = hit > (first.getBoundingClientRect().top+last.getBoundingClientRect().bottom)/2;
@@ -69,7 +69,7 @@ window.bindResourceDrag = function(table,move) {
         event.preventDefault();
         const whole = !!grip.dataset.groupHandle;
         const row = grip.closest('tr');
-        const list = visible().filter(r=>whole ? !r.cells[0].hidden : key(r)===key(row));
+        const list = visible().filter(r=>!whole || !r.cells[0].hidden);
         const after = event.key==='ArrowDown';
         const target = list[list.indexOf(row)+(after?1:-1)];
         if (target) move(row,target,whole,after);
