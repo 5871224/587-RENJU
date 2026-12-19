@@ -19,21 +19,19 @@ function teachCheck($ok,string $message='資料格式錯誤'): void {
     if (!$ok) throw new DomainException($message);
 }
 function teachList(PDO $db,bool $admin): array {
-    $items=$admin ? rows($db,'SELECT a.id,a.title,a.category,a.series,a.ver,a.visible,a.removed,
+    $items=$admin ? rows($db,'SELECT a.id,a.title,a.category,a.ver,a.visible,a.removed,
         (SELECT COALESCE(SUM(CASE WHEN JSON_UNQUOTE(JSON_EXTRACT(b.payload,\'$.type\'))=\'board\' THEN 1 ELSE COALESCE(JSON_LENGTH(JSON_EXTRACT(b.payload,\'$.boards\')),0) END),0) FROM teach_block b WHERE b.article=a.id) boards
         FROM teach_article a ORDER BY a.pos,a.id')
-        : rows($db,'SELECT a.id,COALESCE(NULLIF(IF(a.live IS NULL,a.title,r.title),\'\'),\'未命名教學\') title,IF(a.live IS NULL,a.category,r.category) category,IF(a.live IS NULL,a.series,r.series) series FROM teach_article a LEFT JOIN teach_revision r ON a.live=r.id
+        : rows($db,'SELECT a.id,COALESCE(NULLIF(IF(a.live IS NULL,a.title,r.title),\'\'),\'未命名教學\') title,IF(a.live IS NULL,a.category,r.category) category FROM teach_article a LEFT JOIN teach_revision r ON a.live=r.id
             WHERE a.visible=1 AND a.removed=0 ORDER BY a.pos,a.id');
-    $cats=rows($db,'SELECT id,name FROM teach_category ORDER BY pos,id');
-    $series=rows($db,'SELECT id,name,category FROM teach_series ORDER BY pos,id');
+    $cats=rows($db,'SELECT id,name FROM teach_category WHERE pos>=0 ORDER BY pos,id');
     if (!$admin) {
         $cats=array_values(array_filter($cats,fn($v)=>in_array($v['id'],array_column($items,'category'))));
-        $series=array_values(array_filter($series,fn($v)=>in_array($v['id'],array_column($items,'series'))));
     }
-    return compact('items','cats','series');
+    return compact('items','cats');
 }
 function teachArticle(PDO $db,int $id): array {
-    $a=tq($db,'SELECT id,ver,title,category,series,visible FROM teach_article WHERE id=? AND removed=0',[$id])->fetch(PDO::FETCH_ASSOC);
+    $a=tq($db,'SELECT id,ver,title,category,visible FROM teach_article WHERE id=? AND removed=0',[$id])->fetch(PDO::FETCH_ASSOC);
     teachCheck($a,'找不到教學');
     $a['visible']=(bool)$a['visible'];
     $a['blocks']=array_map('unpackTeach',tq($db,'SELECT payload FROM teach_block WHERE article=? ORDER BY pos',[$id])->fetchAll(PDO::FETCH_COLUMN));
@@ -43,7 +41,10 @@ function teachLive(PDO $db,int $id): array {
     $row=tq($db,'SELECT a.live,r.snapshot FROM teach_article a LEFT JOIN teach_revision r ON a.live=r.id WHERE a.id=? AND a.visible=1 AND a.removed=0',[$id])->fetch(PDO::FETCH_ASSOC);
     teachCheck($row,'教學尚未公開');
     // Keep the original public snapshot until its owner edits or republishes it.
-    if ($row['live']) return unpackTeach($row['snapshot']);
+    if ($row['live']) {
+        $saved=unpackTeach($row['snapshot']);
+        return array_intersect_key($saved,array_flip(['id','title','category','blocks']));
+    }
     $a=teachArticle($db,$id);
     unset($a['ver'],$a['visible']);
     return $a;
@@ -80,26 +81,36 @@ function teachChange(PDO $db,array $p,string $author): array {
         tq($db,'INSERT INTO teach_image(mime,bytes) VALUES(?,?)',[$info['mime'],$data]);
         return ['image'=>(int)$db->lastInsertId()];
     }
-    if (in_array($op,['group','removeGroup','order'],true)) {
-        $kind=$p['kind'];
-        teachCheck(in_array($kind,['category','series'],true)||($op==='order' && $kind==='article'));
-        $table='teach_'.$kind;
-        if ($op==='order') {
-            foreach (array_values($p['ids']) as $pos=>$key) tq($db,"UPDATE $table SET pos=? WHERE id=?",[$pos+1,(int)$key]);
-        } elseif ($op==='removeGroup') {
-            // Drafts and published copies may belong to different groups.
-            $db->query("SELECT id FROM $table WHERE id=$id FOR UPDATE");
-            teachCheck(!tq($db,"SELECT a.id FROM teach_article a LEFT JOIN teach_revision r ON a.live=r.id WHERE a.$kind=? OR r.$kind=? LIMIT 1",[$id,$id])->fetchColumn(),'仍有教學使用此分類或系列');
-            if ($kind==='category') teachCheck(!tq($db,'SELECT id FROM teach_series WHERE category=? LIMIT 1',[$id])->fetchColumn(),'請先移除系列');
-            tq($db,"DELETE FROM $table WHERE id=?",[$id]);
-        } else {
-            $name=trim($p['name']);
-            teachCheck($name!=='' && strlen($name)<=100,'請輸入名稱，最多 100 位元組');
-            if ($id) tq($db,"UPDATE $table SET name=? WHERE id=?",[$name,$id]);
-            elseif ($kind==='category') tq($db,'INSERT INTO teach_category(name,pos) VALUES(?,2147483647)',[$name]);
-            else tq($db,'INSERT INTO teach_series(name,category,pos) VALUES(?,?,2147483647)',[$name,(int)$p['category']]);
-        }
+    if ($op==='order') {
+        $categoryOrder=($p['kind']??'')==='category';
+        teachCheck($categoryOrder||($p['kind']??'')==='article');
+        $table=$categoryOrder?'teach_category':'teach_article';
+        $filter=$categoryOrder?'pos>=0':'removed=0';
+        $current=array_map('intval',tq($db,"SELECT id FROM $table WHERE $filter ORDER BY pos,id FOR UPDATE")->fetchAll(PDO::FETCH_COLUMN));
+        $ids=array_map('intval',array_values($p['ids']));
+        $before=array_map('intval',array_values($p['before']??[]));
+        teachCheck($current===$before,'清單已變更，請重新整理後排序');
+        $keys=$ids;
+        sort($keys);sort($current);
+        teachCheck($keys===$current,'排序清單不完整');
+        $q=$db->prepare("UPDATE $table SET pos=? WHERE id=?");
+        foreach ($ids as $pos=>$key) $q->execute([$pos+1,$key]);
         return [];
+    }
+    if ($op==='category'||$op==='removeCategory') {
+        if ($id) teachCheck(tq($db,'SELECT id FROM teach_category WHERE id=? AND pos>=0 FOR UPDATE',[$id])->fetchColumn(),'分類已移除');
+        if ($op==='removeCategory') {
+            teachCheck($id>0);
+            teachCheck(!tq($db,'SELECT a.id FROM teach_article a LEFT JOIN teach_revision r ON a.live=r.id WHERE a.category=? OR r.category=? LIMIT 1',[$id,$id])->fetchColumn(),'仍有教學使用此分類，請一併檢查回收桶');
+            // Negative positions retire categories without breaking existing foreign keys.
+            tq($db,'UPDATE teach_category SET pos=-1 WHERE id=?',[$id]);
+        } else {
+            $name=trim($p['name']??'');
+            teachCheck($name!=='' && preg_match('/^.{1,100}$/uD',$name),'分類名稱請輸入 1 到 100 字');
+            if ($id) tq($db,'UPDATE teach_category SET name=? WHERE id=?',[$name,$id]);
+            else tq($db,'INSERT INTO teach_category(name,pos) VALUES(?,2147483647)',[$name]);
+        }
+        return teachList($db,true);
     }
     if ($id) {
         $row=tq($db,'SELECT ver,visible,removed FROM teach_article WHERE id=? FOR UPDATE',[$id])->fetch(PDO::FETCH_ASSOC);
@@ -122,18 +133,16 @@ function teachChange(PDO $db,array $p,string $author): array {
     $a=$p['doc'];
     $title=trim($a['title']);
     $category=(int)$a['category'];
-    $series=(int)$a['series']?:null;
-    teachCheck($category && tq($db,'SELECT id FROM teach_category WHERE id=? FOR UPDATE',[$category])->fetchColumn(),'請選擇分類');
-    if ($series) teachCheck(tq($db,'SELECT id FROM teach_series WHERE id=? AND category=? FOR UPDATE',[$series,$category])->fetchColumn(),'系列不屬於此分類');
+    teachCheck($category && tq($db,'SELECT id FROM teach_category WHERE id=? AND pos>=0 FOR UPDATE',[$category])->fetchColumn(),'請選擇分類');
     teachCheck(strlen($title)<=200 && is_array($a['blocks']) && count($a['blocks'])<=500,'標題或區塊過多');
     $visible=(int)!empty($a['visible']);
     if ($visible && empty($row['visible'])) teachCanPublish($title,$a['blocks']);
-    $args=[$title,$category,$series,'{}',$author,$visible];
+    $args=[$title,$category,'{}',$author,$visible];
     if (!$id) {
-        tq($db,'INSERT INTO teach_article(title,category,series,format_json,author,visible,pos) VALUES(?,?,?,?,?,?,2147483647)',$args);
+        tq($db,'INSERT INTO teach_article(title,category,format_json,author,visible,pos) VALUES(?,?,?,?,?,2147483647)',$args);
         $id=(int)$db->lastInsertId();
     } else {
-        tq($db,'UPDATE teach_article SET title=?,category=?,series=?,format_json=?,author=?,visible=?,live=NULL,ver=ver+1 WHERE id=?',[...$args,$id]);
+        tq($db,'UPDATE teach_article SET title=?,category=?,format_json=?,author=?,visible=?,live=NULL,ver=ver+1 WHERE id=?',[...$args,$id]);
         tq($db,'DELETE FROM teach_block WHERE article=?',[$id]);
     }
     foreach ($a['blocks'] as $pos=>$b) {

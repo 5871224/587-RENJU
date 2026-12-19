@@ -23,12 +23,12 @@ if (isset($_GET['data']) || isset($_GET['image'])) {
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><title>教學</title>
 <link rel="stylesheet" href="/renju.css">
-<link rel="stylesheet" href="lesson.css?v=20261219b">
+<link rel="stylesheet" href="lesson.css?v=20261219c">
 </head><body>
 <?php
 $menu=file_get_contents(dirname(__DIR__).'/menu.html');
 if (preg_match('~<body[^>]*>(.*)</body>~is',$menu,$matches)) echo $matches[1];
 ?>
 <main id="lesson">正在載入教學…</main>
-<script type="module" src="catalog.js?v=20261219b"></script>
+<script type="module" src="catalog.js?v=20261219c"></script>
 </body></html>

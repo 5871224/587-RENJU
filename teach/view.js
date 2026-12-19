@@ -26,17 +26,12 @@ export function catalog(data){
   for(const c of data.cats){
     const group=el('section','topic')
     group.append(el('h2','',c.name))
-    for(const s of [null,...data.series.filter(v=>v.category==c.id)]){
-      const articles=data.items.filter(a=>a.category==c.id&&a.series==(s?.id??null))
-      if(!articles.length)continue
-      const row=el('div','course')
-      if(s)row.append(el('strong','',s.name))
-      articles.forEach((a,i)=>{
-        if(i)row.append(el('span','',s?'→':'．'))
-        row.append(link(a.title,a.id))
-      })
-      group.append(row)
-    }
+    const row=el('div','course')
+    data.items.filter(a=>a.category==c.id).forEach((a,i)=>{
+      if(i)row.append(el('span','','．'))
+      row.append(link(a.title,a.id))
+    })
+    group.append(row)
     app.append(group)
   }
 }
@@ -93,14 +88,6 @@ export function article(doc,data){
     }else section.append(rich(b.html))
     root.append(section)
   }
-  if(data){
-    const series=doc.series?data.items.filter(x=>x.series==doc.series):[]
-    const i=series.findIndex(x=>x.id==doc.id)
-    const nav=el('nav','course')
-    if(i>0)nav.append(link('← '+series[i-1].title,series[i-1].id))
-    nav.append(link('教學目錄'))
-    if(i>=0&&series[i+1])nav.append(link(series[i+1].title+' →',series[i+1].id))
-    root.append(nav)
-  }
+  if(data)root.append(link('教學目錄'))
   return root
 }

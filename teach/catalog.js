@@ -1,4 +1,4 @@
-import {app,link,catalog,article} from './view.js?v=20261219b'
+import {app,link,catalog,article} from './view.js?v=20261219c'
 try{
   const id=Number(new URLSearchParams(location.search).get('id'))||0
   const data=await (await fetch('catalog.php?data=1&id='+id)).json()

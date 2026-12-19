@@ -1,14 +1,16 @@
-import {app,el,article,link,rich,videoID} from './view.js?v=20261219b'
+import {app,el,article,link,rich,videoID} from './view.js?v=20261219c'
 import {moveBlock} from '/Sched/assets/block-editor-v1.js?v=20261219b'
 import {mountBoard,legacy,readGame,emptyBoard} from './board.js'
 
 const types={section:'區塊',text:'文字',heading:'標題',board:'互動棋盤',image:'圖片',table:'表格',line:'分隔線',fold:'摺疊內容',video:'影片'}
-const icons={編輯:'M4 20l4-1L20 7l-3-3L5 16zM14 7l3 3',複製:'M9 9h11v12H9zM15 6V3H3v12h3',刪除:'M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7',上移:'M6 12l6-6 6 6M12 6v14',下移:'M6 12l6 6 6-6M12 18V4',拖曳:'M5 7h14M5 12h14M5 17h14'}
+const icons={編輯:'M4 20l4-1L20 7l-3-3L5 16zM14 7l3 3',複製:'M9 9h11v12H9zM15 6V3H3v12h3',刪除:'M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7',拖曳:'M9 5h.1M15 5h.1M9 12h.1M15 12h.1M9 19h.1M15 19h.1'}
 let data,doc,timer,dirty=false,pending,status,trash=false,query='',uploading=0
 const bar=(...nodes)=>{const box=el('div','bar');box.append(...nodes);return box}
 function toast(msg){
   document.querySelector('.teachToast')?.remove()
-  const t=el('div','teachToast',msg);t.role='status';document.body.append(t)
+  const t=el('div','teachToast',msg);t.role='status';
+  const parent=[...document.querySelectorAll('dialog[open]')].at(-1)||document.body
+  parent.append(t)
   setTimeout(()=>t.remove(),3500)
 }
 function handle(error){toast(error.message||'操作失敗')}
@@ -57,84 +59,157 @@ function popup(title){
   document.body.append(d);d.showModal()
   return d
 }
-function drag(row,i,move){
-  const grip=btn('拖曳',()=>{})
-  grip.draggable=true
-  grip.ondragstart=e=>e.dataTransfer.setData('application/x-lesson',String(i))
-  row.ondragover=e=>{if(e.dataTransfer.types.includes('application/x-lesson'))e.preventDefault()}
-  row.ondrop=e=>{
-    const key=e.dataTransfer.getData('application/x-lesson')
-    if(key!==''){e.preventDefault();e.stopPropagation();move(+key,i)}
+// Use the same row controls for articles and categories. The server confirms
+// the original order before accepting a new one.
+function managementTable(labels){
+  const sheet=el('div','sheet'),table=el('table','data manageTable'),head=el('thead'),titles=el('tr'),body=el('tbody')
+  for(const label of labels){
+    const th=el('th','',label)
+    th.scope='col';titles.append(th)
   }
-  return grip
+  head.append(titles);table.append(head,body);sheet.append(table)
+  return {sheet,body}
+}
+function sortGrip(row,label,move){
+  const handle=btn('拖曳',()=>{})
+  handle.classList.add('sortGrip')
+  handle.onclick=null
+  handle.title='拖曳排序，或按 ↑ ↓ 移動'
+  handle.setAttribute('aria-label','排序 '+label)
+  handle.setAttribute('aria-keyshortcuts','ArrowUp ArrowDown')
+  let target=null,frame=0,pointer=null,y=0
+  function locate(){
+    const pane=row.closest('.sheet'),rect=pane.getBoundingClientRect()
+    const delta=y<rect.top+45?-8:y>rect.bottom-24?8:0
+    if(delta)pane.scrollTop+=delta
+    const rows=[...row.parentElement.rows]
+    const next=rows.find(r=>r.getBoundingClientRect().bottom>y)||rows.at(-1)
+    target?.classList.remove('placeBefore','placeAfter')
+    target=next
+    if(next!==row)next.classList.add(next.rowIndex<row.rowIndex?'placeBefore':'placeAfter')
+    frame=requestAnimationFrame(locate)
+  }
+  handle.onpointerdown=e=>{
+    if(e.button!==0||pointer!==null)return
+    pointer=e.pointerId;y=e.clientY
+    handle.setPointerCapture(pointer)
+    row.classList.add('dragging')
+    locate()
+  }
+  handle.onpointermove=e=>{if(pointer===e.pointerId)y=e.clientY}
+  handle.onpointerup=handle.onlostpointercapture=handle.onpointercancel=e=>{
+    if(pointer!==e.pointerId)return
+    if(e.type==='pointerup'){y=e.clientY;cancelAnimationFrame(frame);locate()}
+    cancelAnimationFrame(frame);pointer=null
+    row.classList.remove('dragging')
+    target?.classList.remove('placeBefore','placeAfter')
+    if(e.type==='pointerup'&&target&&target!==row)move(row.sectionRowIndex,target.sectionRowIndex)
+    target=null
+  }
+  handle.onkeydown=e=>{
+    if(!['ArrowUp','ArrowDown'].includes(e.key))return
+    e.preventDefault()
+    move(row.sectionRowIndex,row.sectionRowIndex+(e.key==='ArrowUp'?-1:1))
+  }
+  return handle
+}
+async function reorder(kind,records,shown,from,to,render,sheet){
+  if(sheet.inert||to<0||to>=shown.length||from===to)return
+  const before=records.map(v=>v.id),subset=shown.slice()
+  moveBlock(subset,from,to)
+  const selected=new Set(shown)
+  let i=0
+  const ordered=records.map(v=>selected.has(v)?subset[i++]:v)
+  const focus=sheet.contains(document.activeElement)
+  sheet.inert=true
+  try{
+    await api('order',{kind,before,ids:ordered.map(v=>v.id)})
+    records.splice(0,records.length,...ordered)
+    render()
+    sheet.inert=false
+    if(focus)sheet.querySelectorAll('.sortGrip')[to]?.focus({preventScroll:true})
+  }catch(e){handle(e)}finally{sheet.inert=false}
 }
 async function list(){
   const next=await api('list')
   data=next;doc=null
   const search=field('搜尋教學',query,v=>{query=v;render()})
-  const table=el('table','data'),body=el('tbody'),head=el('thead'),tr=el('tr')
-  for(const title of ['排序','分類','系列','教學名稱','公開','棋盤','操作'])tr.append(el('th','',title))
-  head.append(tr);table.append(head,body)
-  const panel=el('div','sheet')
-  panel.append(table)
-  const create=()=>{if(!data.cats.length)return groups();openDoc({title:'',category:data.cats[0].id,series:null,visible:false,blocks:[]})}
-  app.replaceChildren(bar(el('h1','','教學管理'),btn('＋ 新增教學',create,'primary'),btn('分類與系列',groups),btn(trash?'返回列表':'回收桶',()=>{trash=!trash;return list()}),link('預覽目錄'),search),panel)
+  const {sheet,body}=managementTable(['排序','分類','教學名稱','發布','棋盤','操作'])
+  const create=()=>{if(!data.cats.length)return categories();openDoc({title:'',category:data.cats[0].id,visible:false,blocks:[]})}
+  const barTop=bar(el('h1','','教學管理'),search,btn('分類管理',categories),btn(trash?'返回列表':'回收桶',()=>{trash=!trash;return list()}),link('預覽目錄'),btn('新增教學',create,'primary'))
+  barTop.classList.add('manageHead')
+  const empty=el('p','empty')
+  app.replaceChildren(barTop,sheet,empty)
   function render(){
-    body.replaceChildren()
-    const order=async(i,j)=>{
-      const ids=data.items.map(a=>a.id)
-      if(moveBlock(ids,i,j))try{await api('order',{kind:'article',ids});await list()}catch(e){handle(e)}
-    }
-    data.items.forEach((a,i)=>{
-      if(!!Number(a.removed)!==trash||!a.title.includes(query))return
+    const shown=data.items.filter(a=>!!Number(a.removed)===trash&&a.title.includes(query))
+    const active=data.items.filter(a=>!Number(a.removed))
+    const order=(i,j)=>reorder('article',active,shown,i,j,()=>{
+      data.items=[...active,...data.items.filter(a=>+a.removed)]
+      render()
+    },sheet)
+    const rows=shown.map(a=>{
       const row=el('tr')
       function cell(...nodes){const td=el('td');td.append(...nodes);row.append(td)}
-      cell(trash?'':bar(drag(row,i,order),btn('上移',()=>order(i,i-1)),btn('下移',()=>order(i,i+1))))
+      cell(trash?'':sortGrip(row,a.title,order))
       cell(data.cats.find(c=>c.id==a.category)?.name||'')
-      cell(data.series.find(c=>c.id==a.series)?.name||'')
       cell(a.title||'未命名教學')
       cell(trash?'':publishSwitch(a.visible,async visible=>{
-        await api('visible',{id:a.id,ver:a.ver,visible});await list()
+        await api('visible',{id:a.id,ver:a.ver,visible})
+        a.visible=visible;a.ver=Number(a.ver)+1
       }))
       cell(String(a.boards))
-      const act=async op=>{await api(op,{id:a.id,ver:a.ver});await list()}
+      const act=async op=>{await api(op,{id:a.id,ver:a.ver});data=await api('list');render()}
       cell(trash?btn('還原',()=>act('recover')):bar(
         btn('編輯',async()=>openDoc(await api('article',{id:a.id}))),
         btn('複製',async()=>{const v=await api('article',{id:a.id});openDoc({...v,id:0,ver:0,visible:false,title:v.title+'（複製）'});changed()}),
         btn('刪除',()=>confirm('移至回收桶並停止公開？')&&act('trash'),'danger')))
-      body.append(row)
+      return row
     })
+    body.replaceChildren(...rows)
+    sheet.hidden=!rows.length;empty.hidden=!!rows.length
+    empty.textContent=query?'找不到符合的教學':trash?'回收桶是空的':'尚未建立教學，請按「新增教學」。'
+  }
+  function categories(){
+    const d=popup('分類管理')
+    d.classList.add('categoryDialog')
+    const {sheet,body}=managementTable(['排序','分類名稱','教學數','操作'])
+    d.firstElementChild.lastChild.before(btn('新增分類',()=>edit(),'primary'))
+    const empty=el('p','empty','尚未建立分類，請按「新增分類」。')
+    d.append(sheet,empty)
+    async function save(op,params){
+      data=await api(op,params)
+      draw();render()
+    }
+    function edit(c){
+      const form=popup(c?'編輯分類':'新增分類')
+      const input=field('分類名稱',c?.name,()=>{})
+      input.maxLength=100
+      const submit=btn('儲存',async()=>{
+        if(!input.value.trim()){input.focus();throw Error('請輸入分類名稱')}
+        await save('category',{id:c?.id,name:input.value.trim()})
+        form.close()
+      },'primary')
+      input.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();submit.click()}}
+      form.append(bar(input,submit));input.focus();input.select()
+    }
+    function draw(){
+      const order=(i,j)=>reorder('category',data.cats,data.cats,i,j,draw,sheet)
+      const rows=data.cats.map(c=>{
+        const row=el('tr'),sort=el('td'),actions=el('td')
+        const count=data.items.filter(a=>a.category==c.id&&!+a.removed).length
+        sort.append(sortGrip(row,c.name,order))
+        actions.append(bar(btn('編輯',()=>edit(c)),btn('刪除',async()=>{
+          if(confirm('刪除分類「'+c.name+'」？'))await save('removeCategory',{id:c.id})
+        },'danger')))
+        row.append(sort,el('td','name',c.name),el('td','',count),actions)
+        return row
+      })
+      body.replaceChildren(...rows)
+      sheet.hidden=!rows.length;empty.hidden=!!rows.length
+    }
+    draw()
   }
   render()
-  if(data.cats.length&&!data.items.some(a=>!!Number(a.removed)===trash))app.append(el('p','',trash?'回收桶是空的':'按「新增教學」開始編輯，發布後才會出現在新版目錄。'))
-  if(!data.cats.length)app.append(btn('建立第一個分類',groups))
-}
-function groups(){
-  const d=popup('分類與系列')
-  async function update(op,p){await api(op,p);d.close();await list();groups()}
-  function add(kind,category){
-    const name=prompt(kind==='category'?'分類名稱':'系列名稱')
-    return name&&update('group',{kind,name,category})
-  }
-  function line(kind,a,items){
-    const index=items.indexOf(a)
-    const sort=delta=>{
-      const ids=items.map(v=>v.id)
-      if(moveBlock(ids,index,index+delta))return update('order',{kind,ids})
-    }
-    return bar(el(kind==='category'?'strong':'span','',a.name),
-      btn('上移',()=>sort(-1)),btn('下移',()=>sort(1)),
-      btn('編輯',()=>{const name=prompt('名稱',a.name);return name&&update('group',{kind,id:a.id,name})}),
-      btn('刪除',()=>confirm('刪除「'+a.name+'」？')&&update('removeGroup',{kind,id:a.id}),'danger'))
-  }
-  d.append(btn('＋ 分類',()=>add('category'),'primary'))
-  for(const c of data.cats){
-    const row=line('category',c,data.cats)
-    row.append(btn('＋ 系列',()=>add('series',c.id)))
-    d.append(el('hr'),row)
-    const series=data.series.filter(s=>s.category==c.id)
-    series.forEach(s=>d.append(line('series',s,series)))
-  }
 }
 function publishSwitch(value,save){
   const label=el('label','publishSwitch')
@@ -143,7 +218,8 @@ function publishSwitch(value,save){
     try{await save(next)}catch(e){input.checked=!next;handle(e)}finally{input.disabled=false}
   },'checkbox')
   input.setAttribute('role','switch')
-  label.append(input,el('span'),'發布')
+  label.append(input,el('span'))
+  if(doc)label.append('發布')
   return label
 }
 function changed(){
@@ -167,13 +243,7 @@ function openDoc(value){
   doc=value;dirty=false
   status=el('small')
   status.onclick=()=>flush().catch(handle)
-  const categories=select(data.cats.map(c=>[c.id,c.name]),doc.category,v=>{doc.category=+v;doc.series=null;series();changed()},'分類')
-  const seriesBox=el('span')
-  function series(){
-    const choices=data.series.filter(s=>s.category==doc.category).map(s=>[s.id,s.name])
-    seriesBox.replaceChildren(select([['','無系列'],...choices],doc.series||'',v=>{doc.series=+v||null;changed()},'系列'))
-  }
-  series()
+  const categories=select(data.cats.map(c=>[c.id,c.name]),doc.category,v=>{doc.category=+v;changed()},'分類')
   const title=field('教學名稱',doc.title,v=>{doc.title=v;changed()})
   title.className='lessonTitle'
   const host=el('renju-brief-editor')
@@ -253,7 +323,7 @@ function openDoc(value){
     changed()
     try{await flush()}catch(e){doc.visible=old;throw e}
   })
-  const top=bar(btn('← 列表',leave),title,categories,seriesBox,toggle,
+  const top=bar(btn('← 列表',leave),title,categories,toggle,
     btn('匯入',()=>importBlocks(rows=>adapter.append(rows.map(convert)))),
     btn('預覽',()=>popup('預覽').append(article(doc))),
     btn('新增區塊',()=>adapter.add(),'primary'),status)
