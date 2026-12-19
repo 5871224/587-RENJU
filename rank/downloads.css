@@ -1,0 +1,15 @@
+#editor { max-width: 1180px; margin: auto; }
+#editor details { scroll-margin-top: 160px; background: white; border: 1px solid var(--line); border-radius: 10px; margin: 10px 0; padding: 12px; }
+#editor summary { cursor: pointer; font-weight: 700; overflow-wrap: anywhere; }
+#editor details[open] > summary { margin-bottom: 12px; color: var(--primary); }
+#editor .fields { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,300px),1fr)); gap: 10px; margin-bottom: 10px; }
+#editor label { display: grid; gap: 4px; font-weight: 600; }
+#editor input[type=text], #editor textarea { width: 100%; min-width: 0; padding: 9px; font: inherit; font-weight: normal; color: var(--ink); background: white; border: 1px solid #bacad8; border-radius: 6px; }
+#editor textarea { min-height: 88px; resize: vertical; }
+#editor .tools, #editor .download-actions, #editor .check { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+#editor .tools { margin: 8px 0; }
+#editor input[type=checkbox] { width: 18px; height: 18px; }
+#editor .btn:disabled { opacity: .45; cursor: default; }
+#editor .download-actions { position: sticky; bottom: 0; padding: 12px 0; background: var(--soft); border-top: 1px solid var(--line); }
+#editor #status { flex: 1; overflow-wrap: anywhere; }
+#editor .error { color: var(--danger); }

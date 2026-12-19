@@ -165,6 +165,10 @@ $ratingTools = [
 ];
 
 $view = isset($_POST['view']) ? (string)$_POST['view'] : (isset($_GET['view']) ? (string)$_GET['view'] : 'players');
+if ($view === 'downloads') {
+    require __DIR__ . '/downloads.php';
+    exit;
+}
 if ($view === 'dashboard') $view = 'players';
 $q = trim((string)($_POST['q'] ?? $_GET['q'] ?? ''));
 $searchField = trim((string)($_POST['field_search'] ?? $_GET['field_search'] ?? ''));
