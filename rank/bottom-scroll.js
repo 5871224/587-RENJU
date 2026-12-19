@@ -47,7 +47,7 @@
       // Only data tables with a trailing 操作 header need a pinned right column.
       const lastHeader = table.tHead && table.tHead.rows.length
         ? table.tHead.rows[table.tHead.rows.length - 1].lastElementChild : null;
-      table.classList.toggle('rank-actions-pinned', !!(lastHeader && lastHeader.textContent.trim() === '操作'));
+      table.classList.toggle('rank-actions-pinned', !!(!table.hasAttribute('data-flow-actions') && lastHeader && lastHeader.textContent.trim() === '操作'));
       const item = items.find(function (i) { return i.wrapper === wrapper && i.table === table; }) ||
         {wrapper: wrapper, table: table};
       present.push(item);

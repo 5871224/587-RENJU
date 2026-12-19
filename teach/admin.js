@@ -61,6 +61,7 @@ function popup(title){
 const panel=el('section','panel lessonList')
 const head=el('div','panel-head'),tools=el('div','panel-tools')
 const wrap=el('div','table-wrap'),table=el('table','data resource-draggable')
+table.setAttribute('data-flow-actions','')
 const titles=table.createTHead().insertRow(),body=table.createTBody()
 for(const name of ['分類','排序','教學名稱','發布','棋盤','操作']){
   const th=el('th','',name)

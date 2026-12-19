@@ -71,7 +71,7 @@ try {
         </div>
     </div>
         <div class="table-wrap">
-            <table class="data resource-draggable" data-reorder-view="resources" aria-label="線上資源">
+            <table class="data resource-draggable" data-reorder-view="resources" data-flow-actions aria-label="線上資源">
                 <thead><tr><th>分類</th><th data-no-sort="1">排序</th><th>名稱</th><th>連結網址</th><th>語言／版本</th><th>介紹</th><th>操作</th></tr></thead>
                 <tbody></tbody>
             </table>
@@ -87,7 +87,7 @@ try {
 <template id="trash"><?= rankActionIcon('delete') ?></template>
 <script id="initial" type="application/json"><?= json_encode($document,JSON_HEX_TAG|JSON_THROW_ON_ERROR) ?></script>
 <script src="table-tools.js?v=20261219scroll"></script>
-<script src="bottom-scroll.js?v=20261219pinned"></script>
+<script src="bottom-scroll.js?v=20261219flow"></script>
 <script src="resource-drag.js?v=20261219d"></script>
 <script src="admin-scroll.js?v=1"></script>
 <script src="downloads.js?v=14"></script>
