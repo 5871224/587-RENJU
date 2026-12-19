@@ -47,7 +47,7 @@
     table.classList.add('rank-enhanced');
     const wrapper=table.closest(wrappers);
     if(wrapper)wrapper.classList.add('rank-table-scroll');
-    const initialRows=Array.from(tbody.rows);
+    let initialRows=Array.from(tbody.rows);
     const uniform=thead.rows.length===1&&headers.every(h=>h.colSpan===1)&&initialRows.every(r=>r.cells.length===headers.length&&Array.from(r.cells).every(c=>c.colSpan===1));
     if(!uniform)return null;
     const server=settings&&settings.server;
@@ -61,8 +61,8 @@
         }
       });
     }
-    const kinds=headers.map((_,i)=>kindOf(initialRows,i));
-    const originalIndex=new Map(initialRows.map((row,index)=>[row,index]));
+    let kinds=headers.map((_,i)=>kindOf(initialRows,i));
+    let originalIndex=new Map(initialRows.map((row,index)=>[row,index]));
     const state={column:-1,direction:'asc',filters:filters};
     const onChange=settings&&settings.onChange;
     function filteredAndSorted(){
@@ -230,7 +230,14 @@
       state.direction=settings.initialDirection==='desc'?'desc':'asc';
     }
     notify(false);
-    return {state:state,refresh:()=>notify(false)};
+    return {state:state,refresh:({reindex=false}={})=>{
+      if(reindex){
+        initialRows=Array.from(tbody.rows);
+        kinds=headers.map((_,i)=>kindOf(initialRows,i));
+        originalIndex=new Map(initialRows.map((row,index)=>[row,index]));
+      }
+      notify(false);
+    }};
   }
   function autoInit(){
     document.querySelectorAll('table').forEach(table=>{

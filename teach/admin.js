@@ -83,17 +83,18 @@ wrap.append(table);panel.append(head,wrap)
 const header=document.querySelector('.topbar')
 if(header)new ResizeObserver(()=>panel.style.setProperty('--rank-sticky-top',header.offsetHeight+'px')).observe(header)
 
-async function list(){
+async function list(position){
   data=await api('list')
   doc=null
   render()
   app.replaceChildren(panel)
+  window.RankAdminScroll.restore(position)
 }
 async function changeList(op,params){
   panel.inert=true
   try{
     data=await api(op,params)
-    render()
+    window.RankAdminScroll.update(render)
   }finally{panel.inert=false}
 }
 function rename(cell,c,a){
@@ -126,14 +127,14 @@ function grip(label,group=false){
   if(group)button.dataset.groupHandle='1'
   return button
 }
-function categoryCell(cell,c,count){
+function categoryCell(cell,c,count,usedBySnapshot){
   cell.className='resource-category'
   cell.rowSpan=count||1
   const edit=btn('編輯',()=>rename(cell,c))
   edit.title='修改分類名稱';edit.setAttribute('aria-label',edit.title)
   const label=el('div','category-label')
   label.append(grip(c.name,true),el('span','',c.name),edit)
-  if(!count){
+  if(!count&&!usedBySnapshot){
     const remove=btn('刪除',async()=>{
       if(confirm('刪除分類「'+c.name+'」？'))await changeList('removeCategory',{id:c.id})
     },'danger')
@@ -175,14 +176,18 @@ function render(){
   addLesson.disabled=!data.cats.length
   body.replaceChildren()
   const groups=new Map(data.cats.map(c=>[String(c.id),[]]))
-  for(const a of data.items)groups.get(String(a.category)).push(a)
+  const snapshotCategories=new Set()
+  for(const a of data.items){
+    groups.get(String(a.category)).push(a)
+    if(a.liveCategory!=null)snapshotCategories.add(String(a.liveCategory))
+  }
   for(const c of data.cats){
     const items=groups.get(String(c.id))
     for(const [index,a] of (items.length?items:[null]).entries()){
       const row=body.insertRow()
       row.dataset.resourceCategory=c.id
       const cell=row.insertCell()
-      if(index===0)categoryCell(cell,c,items.length)
+      if(index===0)categoryCell(cell,c,items.length,snapshotCategories.has(String(c.id)))
       else cell.hidden=true
       lessonCells(row,a)
     }
@@ -208,7 +213,7 @@ window.bindResourceDrag(table,async(source,target,whole,after)=>{
     await changeList('order',params)
     if(focus){
       const row=Array.from(body.rows).find(r=>r.dataset[key]===id)
-      row?.cells[whole?0:1].querySelector('button')?.focus()
+      row?.cells[whole?0:1].querySelector('button')?.focus({preventScroll:true})
     }
   }catch(e){handle(e)}
 })
@@ -294,6 +299,7 @@ function followBlockDrag(host){
 }
 
 function openDoc(value){
+  const listPosition=window.RankAdminScroll.capture()
   doc=value;dirty=false
   status=el('small')
   status.onclick=()=>flush().catch(handle)
@@ -370,7 +376,7 @@ function openDoc(value){
   const leave=async()=>{
     if(uploading||adapter.busy())throw Error('請等候上傳結束')
     app.inert=true
-    try{await flush();await list();observer.disconnect()}finally{app.inert=false}
+    try{await flush();await list(listPosition);observer.disconnect()}finally{app.inert=false}
   }
   const toggle=publishSwitch(doc.visible,async visible=>{
     if(visible&&(!doc.title.trim()||!doc.blocks.length))throw Error('請先填寫教學名稱並新增區塊')

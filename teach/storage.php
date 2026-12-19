@@ -19,9 +19,9 @@ function teachCheck($ok,string $message='資料格式錯誤'): void {
     if (!$ok) throw new DomainException($message);
 }
 function teachList(PDO $db,bool $admin): array {
-    $items=$admin ? rows($db,'SELECT a.id,a.title,a.category,a.ver,a.visible,
+    $items=$admin ? rows($db,'SELECT a.id,a.title,a.category,a.ver,a.visible,r.category liveCategory,
         (SELECT COALESCE(SUM(CASE WHEN JSON_UNQUOTE(JSON_EXTRACT(b.payload,\'$.type\'))=\'board\' THEN 1 ELSE COALESCE(JSON_LENGTH(JSON_EXTRACT(b.payload,\'$.boards\')),0) END),0) FROM teach_block b WHERE b.article=a.id) boards
-        FROM teach_article a WHERE a.removed=0 ORDER BY a.pos,a.id')
+        FROM teach_article a LEFT JOIN teach_revision r ON a.live=r.id WHERE a.removed=0 ORDER BY a.pos,a.id')
         : rows($db,'SELECT a.id,COALESCE(NULLIF(IF(a.live IS NULL,a.title,r.title),\'\'),\'未命名教學\') title,IF(a.live IS NULL,a.category,r.category) category FROM teach_article a LEFT JOIN teach_revision r ON a.live=r.id
             WHERE a.visible=1 AND a.removed=0 ORDER BY a.pos,a.id');
     $cats=rows($db,'SELECT id,name FROM teach_category WHERE pos>=0 ORDER BY pos,id');

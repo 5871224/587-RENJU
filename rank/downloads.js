@@ -5,7 +5,7 @@ const form = document.getElementById('download-form');
 const feedback = document.getElementById('status');
 const table = form.querySelector('table');
 const body = table.tBodies[0];
-const groups = state.page.groups;
+let groups = state.page.groups;
 const endpoint = './?view=site-resources';
 const folder = '/program/0/';
 function displayLink(url) {
@@ -154,7 +154,7 @@ function closeRow() {
     delete table.dataset.editing;
     table.tHead.inert = false;
     for (const entry of body.rows) entry.inert = false;
-    document.getElementById('add-item').disabled = false;
+    document.getElementById('add-item').disabled = !groups.length;
     document.getElementById('add-group').disabled = false;
     if (index < 0) row.parentElement.remove();
     else {
@@ -167,7 +167,7 @@ function closeRow() {
     window.dispatchEvent(new Event('rank-table-resize'));
 }
 function submission() {
-    if (!rowEdit && !categoryEdit) return state;
+    if (!rowEdit && !categoryEdit) return structuredClone(state);
     const payload = structuredClone(state);
     if (categoryEdit) {
         const title = categoryEdit.draft.title.trim();
@@ -184,28 +184,24 @@ function submission() {
     }
     return payload;
 }
-async function save() {
+async function save(input = null) {
     if (form.inert) return;
     form.inert = true;
     try {
-        const payload = submission();
+        const payload = input ?? submission();
         const response = await fetch(endpoint,{
             method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':form.dataset.token},
             body:JSON.stringify(payload)
         });
         const result = await response.json();
         if (!response.ok || !result.revision) throw new Error(result.error || '儲存失敗');
+        Object.assign(state,{revision:result.revision,page:result.page});
+        groups = state.page.groups;
         dirty = false;
-        if (rowEdit && rowEdit.index >= 0) {
-            state.revision = result.revision;
-            rowEdit.group.items[rowEdit.index] = payload.page.groups[groups.indexOf(rowEdit.group)].items[rowEdit.index];
-            form.inert = false;
-            closeRow();
-            message('資料已更新');
-        } else location.replace(endpoint+'&saved=1');
-    } catch (error) {
+        window.RankAdminScroll.update(renderList);
+        message('資料已更新');
+    } finally {
         form.inert = false;
-        throw error;
     }
 }
 form.onsubmit = event=>{
@@ -270,7 +266,7 @@ function cancelRename() {
     dirty=false;
     delete table.dataset.editing;
     table.tHead.inert=false;
-    document.getElementById('add-item').disabled = false;
+    document.getElementById('add-item').disabled = !groups.length;
     document.getElementById('add-group').disabled = false;
 }
 document.getElementById('add-group').onclick = ()=>{
@@ -299,6 +295,11 @@ function renderRow(row,group,i) {
     grip.setAttribute('aria-label','拖曳分類 '+group.title);
     iconButton(label,'edit','修改分類名稱',()=>rename(group,category));
     if (!item) {
+        iconButton(label,'trash','刪除分類',async()=>{
+            if (group.items.length || !confirm('確定要刪除分類「'+group.title+'」嗎？')) return;
+            try { await save({revision:state.revision,deleteCategory:group.key}); }
+            catch(e) { message(e.message,true); }
+        });
         for (let n=0;n<6;n++) row.insertCell();
         row.cells[2].textContent='可拖曳項目至此';
         return;
@@ -331,9 +332,10 @@ function renderRow(row,group,i) {
     iconButton(actions,'edit','修改',()=>edit(group,i,row));
     iconButton(actions,'trash','刪除',async()=>{
         if (!confirm('確定要刪除「'+item.name+'」嗎？')) return;
-        group.items.splice(i,1);
-        try { await save(); }
-        catch(e) { group.items.splice(i,0,item);message(e.message,true); }
+        const payload = structuredClone(state);
+        payload.page.groups[groups.indexOf(group)].items.splice(i,1);
+        try { await save(payload); }
+        catch(e) { message(e.message,true); }
     });
 }
 function unmerge() {
@@ -354,14 +356,26 @@ function merge() {
         } else first = row;
     }
 }
-groups.forEach(group=>{
-    if (!group.items.length) renderRow(body.insertRow(),group,-1);
-    else group.items.forEach((_,i)=>renderRow(body.insertRow(),group,i));
-});
-const rows = Array.from(body.rows);
-window.RankTableTools.enhance(table,{onChange(visible,sort) {
+let tools;
+function renderList() {
+    rowEdit = categoryEdit = null;
+    delete table.dataset.editing;
+    table.tHead.inert = false;
+    document.getElementById('add-group').disabled = false;
+    document.getElementById('add-item').disabled = !groups.length;
+    for (const section of Array.from(table.tBodies)) if (section !== body) section.remove();
+    body.replaceChildren();
+    groups.forEach(group=>{
+        if (!group.items.length) renderRow(body.insertRow(),group,-1);
+        else group.items.forEach((_,i)=>renderRow(body.insertRow(),group,i));
+    });
+    document.getElementById('empty').hidden = !!body.rows.length;
+    tools?.refresh({reindex:true});
+}
+renderList();
+tools = window.RankTableTools.enhance(table,{onChange(visible,sort) {
     const shown = new Set(visible);
-    for (const row of rows) row.hidden = !shown.has(row);
+    for (const row of body.rows) row.hidden = !shown.has(row);
     const buckets = new Map();
     for (const row of visible) {
         const key = Number(row.dataset.resourceCategory);
@@ -378,24 +392,17 @@ window.bindResourceDrag(table,async (source,target,whole,after)=>{
     if (table.dataset.editing) return;
     const from = Number(source.dataset.resourceCategory);
     const to = Number(target.dataset.resourceCategory);
-    const list = whole ? groups : groups[from].items;
-    const destination = whole ? groups : groups[to].items;
+    const payload = structuredClone(state);
+    const draft = payload.page.groups;
+    const list = whole ? draft : draft[from].items;
+    const destination = whole ? draft : draft[to].items;
     const a = whole ? from : Number(source.dataset.resourceId.split(':')[1]);
     const b = whole ? to : Number(target.dataset.resourceId.split(':')[1]);
     if (a<0 || (list===destination && a===b)) return;
     const item = list.splice(a,1)[0];
     const slot = b<0 ? 0 : b + Number(after) - Number(list===destination && a<b);
     destination.splice(slot,0,item);
-    try { await save(); }
-    catch (e) {
-        destination.splice(slot,1);
-        list.splice(a,0,item);
-        message(e.message,true);
-    }
+    try { await save(payload); }
+    catch (e) { message(e.message,true); }
 });
-document.getElementById('empty').hidden = !!body.rows.length;
-if (new URLSearchParams(location.search).has('saved')) {
-    history.replaceState(null,'',endpoint);
-    message('資料已更新');
-}
 })();

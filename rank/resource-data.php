@@ -61,7 +61,6 @@ function validateResourcePage(array $input): array
         unset($item);
     }
     unset($group);
-    if (!$keys) throw new InvalidArgumentException('至少需要一個分類。');
     return $page;
 }
 
@@ -98,5 +97,19 @@ function saveResources(PDO $db, array $input): array
     $save = $db->prepare('UPDATE SITE_RESOURCE_PAGE SET content=?,revision=revision+1 WHERE id=1 AND revision=?');
     $save->execute([$content,$input['revision']]);
     if (!$save->rowCount()) throw new InvalidArgumentException('資料已更新，請重新整理後再試。');
-    return ['revision'=>$input['revision']+1];
+    return ['revision'=>$input['revision']+1,'page'=>$page];
+}
+
+function removeEmptyResourceCategory(PDO $db, int $revision, string $key): array
+{
+    $doc = resourceDocument($db);
+    if ($doc['revision'] !== $revision) throw new InvalidArgumentException('資料已更新，請重新整理後再試。');
+    foreach ($doc['page']['groups'] as $i=>$group) {
+        if ($group['key'] !== $key) continue;
+        if ($group['items']) throw new InvalidArgumentException('分類仍有項目，無法刪除。');
+        array_splice($doc['page']['groups'],$i,1);
+        // The save uses the same revision as the check, so a concurrent move cannot be deleted.
+        return saveResources($db,$doc);
+    }
+    throw new InvalidArgumentException('找不到指定分類。');
 }

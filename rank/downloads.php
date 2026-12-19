@@ -25,7 +25,15 @@ try {
         $raw = file_get_contents('php://input', false, null, 0, 1048577);
         if (strlen($raw) > 1048576) throw new InvalidArgumentException('頁面內容超過 1 MB。');
         $input = json_decode($raw,true,32,JSON_THROW_ON_ERROR);
-        if (!is_int($input['revision'] ?? null) || !is_array($input['page'] ?? null)) {
+        if (!is_int($input['revision'] ?? null)) {
+            throw new InvalidArgumentException('頁面資料格式錯誤。');
+        }
+        if (array_key_exists('deleteCategory', $input)) {
+            if (!is_string($input['deleteCategory'])) throw new InvalidArgumentException('分類識別碼錯誤。');
+            echo json_encode(removeEmptyResourceCategory($MYSQL,$input['revision'],$input['deleteCategory']),JSON_THROW_ON_ERROR);
+            exit;
+        }
+        if (!is_array($input['page'] ?? null)) {
             throw new InvalidArgumentException('頁面資料格式錯誤。');
         }
         echo json_encode(saveResources($MYSQL,$input),JSON_THROW_ON_ERROR);
@@ -78,8 +86,9 @@ try {
 <template id="upload"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V3m-6 6 6-6 6 6M4 15v5h16v-5"/></svg></template>
 <template id="trash"><?= rankActionIcon('delete') ?></template>
 <script id="initial" type="application/json"><?= json_encode($document,JSON_HEX_TAG|JSON_THROW_ON_ERROR) ?></script>
-<script src="table-tools.js?v=20261023e"></script>
+<script src="table-tools.js?v=20261219scroll"></script>
 <script src="bottom-scroll.js?v=20261024a"></script>
 <script src="resource-drag.js?v=20261219d"></script>
-<script src="downloads.js?v=13"></script>
+<script src="admin-scroll.js?v=1"></script>
+<script src="downloads.js?v=14"></script>
 </body></html>
