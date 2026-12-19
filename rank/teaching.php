@@ -23,15 +23,25 @@ if ($_SERVER['REQUEST_METHOD']==='POST' || isset($_GET['image'])) {
     exit;
 }
 $rankTopbarActive='teaching';
+// The same Vite assets serve the event brief and lesson editors.
+$entry=@file_get_contents(dirname(__DIR__).'/Sched/brief.html') ?: '';
+preg_match('~src="(/Sched/assets/brief-[a-zA-Z0-9_-]+\.js)"~',$entry,$module);
+preg_match_all('~href="(/Sched/assets/[a-zA-Z0-9_.-]+\.css)"~',$entry,$styles);
 ?>
 <!doctype html>
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>教學管理</title>
-<link rel="stylesheet" href="/renju.css">
+<style>
+@layer website, brief;
+@import url("/renju.css") layer(website);
+<?php foreach (array_unique($styles[1]) as $sheet): ?>
+@import url("<?= $sheet ?>") layer(brief);
+<?php endforeach; ?>
+</style>
 <link rel="stylesheet" href="admin.css">
-<link rel="stylesheet" href="/teach/lesson.css">
+<link rel="stylesheet" href="/teach/lesson.css?v=20261219b">
 </head><body>
 <?php require __DIR__.'/topbar.php'; ?>
-<main id="lesson" data-token="<?= $_SESSION['teach_token'] ?>">正在載入教學管理…</main>
-<script type="module" src="/teach/admin.js"></script>
+<main id="lesson" data-lesson-editor="<?= $module[1]??'' ?>" data-token="<?= $_SESSION['teach_token'] ?>">正在載入教學管理…</main>
+<script type="module" src="/teach/admin.js?v=20261219b"></script>
 </body></html>

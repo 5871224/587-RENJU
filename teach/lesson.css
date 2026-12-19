@@ -1,19 +1,13 @@
-#lesson,.lessonDialog{--accent:#225b54;--border:#cadbd5;font-family:Arial,"Microsoft JhengHei",sans-serif;font-size:17px;line-height:1.55;color:#1d3837;overflow-wrap:anywhere}
+#lesson,.lessonDialog{--accent:var(--renju-button-primary);--border:#cadbd5;overflow-wrap:anywhere}
 #lesson{max-width:1160px;padding:22px 18px 80px;margin:auto}
 #lesson *,.lessonDialog *{box-sizing:border-box}
-#lesson h1,.lessonDialog h1{font-size:1.65em;line-height:1.3;margin:12px 0 18px}
-#lesson h2,.lessonDialog h2{font-size:1.25em;color:var(--accent);margin:8px 0}
-#lesson a,.lessonDialog a{color:#106962;text-underline-offset:4px}
+#lesson[data-token]>.bar a{color:var(--accent)}
+:is(#lesson,.lessonDialog) .bar :is(input:not([role=switch]),select,textarea){font:inherit;color:inherit;border:1px solid var(--border);border-radius:7px;max-width:100%;background:white;padding:7px 9px}
 #lesson [hidden],.lessonDialog [hidden]{display:none}
 :is(#lesson,.lessonDialog) .bar,.course{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0}
 :is(#lesson,.lessonDialog) .bar strong{margin-right:auto}
-:is(#lesson,.lessonDialog) :is(input,select,textarea,.paste){font:inherit;color:inherit;border:1px solid var(--border);border-radius:7px;max-width:100%;background:white;padding:7px 9px}
-:is(#lesson,.lessonDialog) input[type=checkbox]{width:20px;height:20px;accent-color:var(--accent)}
-:is(#lesson,.lessonDialog) input[type=color]{height:40px;padding:3px}
 #lesson input[type=number]{width:78px}
-#lesson .lessonTitle{flex:1 1 290px;font-weight:bold}
-#lesson .editCard>input,#lesson textarea{width:100%}
-#lesson textarea{min-height:75px}
+#lesson .lessonTitle{flex:1 1 290px;font-weight:bold;min-width:0}
 :is(#lesson,.lessonDialog) .btn.icon{padding:6px;min-height:34px;line-height:1;border-color:transparent;background:transparent}
 :is(#lesson,.lessonDialog) .btn.icon:hover{background:#e4f2ed}
 .btn.icon svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
@@ -21,13 +15,7 @@
 #lesson .sheet{overflow:auto;max-height:72vh;border:1px solid var(--border);border-radius:10px}
 #lesson table.data :is(th,td){font-size:16px;top:0;padding:8px 12px}
 #lesson table.data .bar{margin:0;flex-wrap:nowrap}
-#lesson .editCard,.topic,.reading{border:1px solid var(--border);background:white;border-radius:12px;padding:clamp(12px,2vw,24px);margin:14px 0}
-#lesson .insert{justify-content:center;margin:10px 0}
-#lesson .insert .btn{border-style:dashed;color:var(--accent);min-height:34px;padding:4px 17px}
-#lesson .rich[contenteditable]{min-height:105px;border:1px solid var(--border);padding:12px;border-radius:8px;margin-bottom:6px}
-#lesson .rich:empty:before{content:attr(data-hint);color:#768784}
-#lesson :is(.rich,.paste):focus{outline:2px solid #48877e}
-.rich{overflow:auto;min-width:0}
+.rich{overflow:auto;min-width:0;display:flow-root}
 .rich table{border-collapse:collapse;width:100%}
 .rich :is(th,td){border:1px solid #aec4be;padding:7px;min-width:45px}
 #lesson img,.lessonDialog img{max-width:100%;height:auto}
@@ -63,4 +51,33 @@
  .reading .board{margin:auto}
  .reading{padding:10px}
  #lesson .btn{padding:6px 10px}
+}
+renju-brief-editor{display:block}
+renju-brief-editor .brief-page-shell{
+  --brief-body-font:inherit;--brief-body-size:1.125rem;--brief-body-line-height:1.55;
+  --brief-body-color:var(--renju-text);--brief-section-title-font:inherit;
+  --brief-section-title-color:var(--renju-primary-dark);--brief-bg:transparent;
+  padding-top:8px;min-height:0
+}
+renju-brief-editor .brief-page{max-width:none;padding:0;grid-template-columns:minmax(0,1fr)}
+renju-brief-editor .brief-editor-list{grid-template-columns:minmax(0,1fr)}
+renju-brief-editor .brief-rich-editor [data-board]{display:block;width:100%;cursor:pointer;margin:8px auto}
+#lesson .publishSwitch{display:inline-flex;align-items:center;gap:7px;cursor:pointer;position:relative;white-space:nowrap}
+#lesson .publishSwitch input{position:absolute;width:100%;height:100%;opacity:0;cursor:pointer;margin:0}
+.publishSwitch span{display:block;width:42px;height:24px;border-radius:20px;background:#889795;padding:3px}
+.publishSwitch span::after{content:"";display:block;border-radius:50%;width:18px;height:18px;background:white;transition:transform .15s}
+.publishSwitch input:checked+span{background:var(--accent)}
+.publishSwitch input:checked+span::after{transform:translateX(18px)}
+.publishSwitch input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
+.boardDialog{width:min(94vw,690px)}
+.boardDialog .board{margin:auto}
+.boardDialog textarea{width:100%;min-height:70px}
+.boardDialog input[type=number]{width:80px}
+.rich .board{display:block;margin:10px auto}
+.rich .board.left{float:left;margin:0 16px 10px 0}
+.rich .board.right{float:right;margin:0 0 10px 16px}
+.rich .board:is(.pair,.grid){display:inline-block;vertical-align:top;width:49%}
+.rich .board.grid{width:32%}
+@media(max-width:720px){
+ .rich .board:is(.left,.right,.pair,.grid){float:none;display:block;width:100%;margin:10px auto}
 }

@@ -1,4 +1,4 @@
-import {sanitizeBriefEditorHtml} from '/Sched/assets/block-editor-v1.js'
+import {sanitizeBriefEditorHtml} from '/Sched/assets/block-editor-v1.js?v=20261219b'
 import {mountBoard} from './board.js'
 
 export const app=document.querySelector('#lesson')
@@ -14,7 +14,7 @@ export function link(label,id){
 }
 export function rich(html){
   const e=el('div','rich')
-  e.innerHTML=sanitizeBriefEditorHtml(html||'')
+  e.innerHTML=sanitizeBriefEditorHtml(html||'',true)
   return e
 }
 export function videoID(url){
@@ -49,16 +49,27 @@ const lazy=new IntersectionObserver(entries=>{
 export function article(doc,data){
   lazy.disconnect()
   const root=el('article','reading')
-  const f=doc.format||{}
-  root.style.fontSize=(Number(f.size)||19)+'px'
-  root.style.lineHeight=Number(f.height)||1.8
-  root.style.color=f.color||'#203530'
-  root.style.backgroundColor=f.bg||'#ffffff'
-  root.style.fontFamily=f.font||'inherit'
   root.append(el('h1','',doc.title||'未命名教學'))
   for(const b of doc.blocks){
     const section=el('section','part')
-    if(b.type==='heading')section.append(el('h2','',b.title))
+    if(b.type==='section'){
+      if(b.title)section.append(el('h2','',b.title))
+      const body=rich(b.html)
+      if(data)for(const img of body.querySelectorAll('img')){
+        const id=img.getAttribute('src')?.match(/^\/rank\/teaching\.php\?image=(\d+)$/)?.[1]
+        if(id)img.src='catalog.php?article='+Number(doc.id)+'&image='+id
+      }
+      for(const slot of body.querySelectorAll('[data-board]')){
+        const board=b.boards?.[slot.dataset.board]
+        if(!board)continue
+        const box=el('span','board '+(board.layout||'left'))
+        box.style.maxWidth=(Number(board.width)||430)+'px'
+        box.load=()=>mountBoard(box,board)
+        slot.replaceWith(box)
+        lazy.observe(box)
+      }
+      section.append(body)
+    }else if(b.type==='heading')section.append(el('h2','',b.title))
     else if(b.type==='line')section.append(el('hr'))
     else if(b.type==='fold'){
       const box=el('details')
