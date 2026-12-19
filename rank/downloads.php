@@ -4,6 +4,8 @@ require_once __DIR__.'/login.php';
 require_once __DIR__.'/action-icons.php';
 require_once dirname(__DIR__).'/download-lib.php';
 
+require_once dirname(__DIR__).'/download-storage.php';
+
 $_SESSION['download_csrf'] ??= bin2hex(random_bytes(32));
 $post = $_SERVER['REQUEST_METHOD'] === 'POST';
 if ($post) {
@@ -15,6 +17,10 @@ if ($post) {
 }
 try {
     if ($post) {
+        if (isset($_GET['upload'])) {
+            echo json_encode(uploadDownloadPart($MYSQL, $_POST, $_FILES['part'] ?? []), JSON_THROW_ON_ERROR);
+            exit;
+        }
         $raw = file_get_contents('php://input', false, null, 0, 1048577);
         if (strlen($raw) > 1048576) throw new InvalidArgumentException('頁面內容超過 1 MB。');
         $input = json_decode($raw,true,32,JSON_THROW_ON_ERROR);
@@ -38,7 +44,7 @@ try {
 } catch (Throwable $e) {
     error_log('Rank downloads: '.$e->getMessage());
     http_response_code(500);
-    exit($post ? '{"error":"儲存失敗，請稍後再試。"}' : '下載資料載入失敗，請稍後再試。');
+    exit($post ? '{"error":"寫入失敗，請稍後再試。"}' : '下載資料載入失敗，請稍後再試。');
 }
 ?>
 <!doctype html>
@@ -48,12 +54,12 @@ try {
 <title>下載管理｜台灣連珠排名管理</title>
 <link rel="stylesheet" href="../renju.css?v=20261109buttons1">
 <link rel="stylesheet" href="admin.css?v=20261109buttons1">
-<link rel="stylesheet" href="downloads.css?v=1">
+<link rel="stylesheet" href="downloads.css?v=2">
 </head><body>
 <?php $rankTopbarActive = 'downloads'; require __DIR__.'/topbar.php'; ?>
 <main class="main" id="editor">
     <div class="hero"><h1>下載管理</h1><a class="btn" href="/program.htm" target="_blank" rel="noopener">查看前台</a></div>
-    <form id="download-form" data-token="<?= $_SESSION['download_csrf'] ?>">
+    <form id="download-form" data-part="<?= DOWNLOAD_PART ?>" data-limit="<?= DOWNLOAD_LIMIT ?>" data-accept="<?= '.'.implode(',.', DOWNLOAD_TYPES) ?>" data-token="<?= $_SESSION['download_csrf'] ?>">
         <div id="fields"></div>
         <div class="download-actions">
             <button class="btn" type="button" id="add-group">新增分類</button>
@@ -64,5 +70,5 @@ try {
 </main>
 <template id="trash"><?= rankActionIcon('delete') ?></template>
 <script id="initial" type="application/json"><?= json_encode($document,JSON_HEX_TAG|JSON_THROW_ON_ERROR) ?></script>
-<script src="downloads.js?v=1"></script>
+<script src="downloads.js?v=2"></script>
 </body></html>

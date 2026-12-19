@@ -41,6 +41,73 @@ function field(parent, obj, key, label, type = 'text', update = () => {}) {
         change();
         update();
     };
+    return input;
+}
+function downloadLink(parent, obj, key, title, caption = null) {
+    const box = make(parent,'div','','download-link');
+    const input = field(box,obj,key,title);
+    const picker = make(box,'input');
+    picker.type = 'file';
+    picker.hidden = true;
+    picker.accept = form.dataset.accept;
+    const choose = button(box,'上傳檔案',()=>picker.click());
+    choose.setAttribute('aria-label','上傳檔案（'+title+'）');
+    const limit = Number(form.dataset.limit);
+    choose.title = '單檔上限 '+(limit/1048576)+' MB，其他格式請壓縮成 ZIP';
+    const info = make(box,'small');
+    picker.onchange = async () => {
+        const file = picker.files[0];
+        picker.value = '';
+        if (!file || form.inert) return;
+        if (!file.size || file.size > limit) {
+            message('請選擇非空白檔案，'+choose.title,true);
+            return;
+        }
+        const part = Number(form.dataset.part);
+        let id = '';
+        form.inert = true;
+        try {
+            for (let offset = 0; offset < file.size; offset += part) {
+                const end = Math.min(file.size,offset+part);
+                const data = new FormData();
+                data.append('name',file.name);
+                data.append('size',file.size);
+                data.append('offset',offset);
+                data.append('id',id);
+                data.append('part',file.slice(offset,end),'part.bin');
+                message('上傳中 '+Math.floor(100*offset/file.size)+'% · '+file.name);
+                const response = await fetch('./?view=downloads&upload=1',{
+                    method:'POST',headers:{'X-CSRF-Token':form.dataset.token},body:data
+                });
+                if (response.status === 401 || response.status === 403) {
+                    message('登入已失效，請重新登入。',true);
+                    return;
+                }
+                const result = await response.json();
+                if (!response.ok || result.received !== end || !result.id || (id && id !== result.id)) {
+                    message(result.error || '分段上傳失敗，請重新選擇檔案。',true);
+                    return;
+                }
+                id = result.id;
+                if (end === file.size) {
+                    if (!result.url) throw new Error('Missing file URL');
+                    input.value = result.url;
+                    input.dispatchEvent(new Event('input'));
+                    if (caption && !caption.value.trim()) {
+                        caption.value = file.name;
+                        caption.dispatchEvent(new Event('input'));
+                    }
+                    info.textContent = file.name;
+                    message('已上傳並填入網址，請儲存變更');
+                }
+            }
+        } catch {
+            message('上傳未完成，請檢查網路後重試。',true);
+        } finally {
+            form.inert = false;
+        }
+    };
+    input.addEventListener('input',()=>{ info.textContent = ''; });
 }
 function refresh(obj) {
     change();
@@ -93,13 +160,13 @@ function panel(parent, list, obj, i, group) {
             refresh(item);
         });
     } else {
-        field(grid,obj,'url','下載網址（/program/… 或 https://…）');
+        downloadLink(grid,obj,'url','下載網址（/program/… 或 https://…）');
         field(grid,obj,'version','版本');
         field(grid,obj,'summary','簡介','textarea');
-        field(grid,obj,'extra','附加連結文字');
-        field(grid,obj,'extraUrl','附加網址');
+        const caption = field(grid,obj,'extra','附加連結文字');
+        downloadLink(grid,obj,'extraUrl','附加網址',caption);
         field(grid,obj,'note','說明文字','textarea');
-        field(grid,obj,'noteUrl','說明網址');
+        downloadLink(grid,obj,'noteUrl','說明網址');
     }
 }
 function draw() {
@@ -120,7 +187,7 @@ form.addEventListener('invalid',event=>{
     }
 },true);
 window.addEventListener('beforeunload',event=>{
-    if (dirty) { event.preventDefault(); event.returnValue = ''; }
+    if (dirty || form.inert) { event.preventDefault(); event.returnValue = ''; }
 });
 form.onsubmit = async event => {
     event.preventDefault();

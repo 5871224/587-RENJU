@@ -13,3 +13,6 @@
 #editor .download-actions { position: sticky; bottom: 0; padding: 12px 0; background: var(--soft); border-top: 1px solid var(--line); }
 #editor #status { flex: 1; overflow-wrap: anywhere; }
 #editor .error { color: var(--danger); }
+#editor .download-link { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 4px 8px; align-items: end; align-content: start; }
+#editor .download-link small { grid-column: 1 / -1; overflow-wrap: anywhere; color: var(--good); }
+#editor .download-link small:empty { display: none; }
