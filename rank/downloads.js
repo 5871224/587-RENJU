@@ -31,12 +31,12 @@ function programUrl(value) {
 }
 let dirty = false;
 let timer;
-function message(text,error=false) {
+function message(text,error=false,persistent=false) {
     clearTimeout(timer);
     feedback.hidden = false;
     feedback.className = 'rank-toast'+(error ? ' rank-toast--error' : '');
     feedback.textContent = text;
-    timer = setTimeout(()=>{ feedback.hidden = true; },error ? 6000 : 3200);
+    if (!persistent) timer = setTimeout(()=>{ feedback.hidden = true; },error ? 6000 : 3200);
 }
 function change() { dirty = true; }
 function make(parent, tag, text = '', cls = '') {
@@ -74,65 +74,65 @@ function downloadLink(parent, obj, key, title) {
     const choose = iconButton(box,'upload','上傳檔案',()=>picker.click());
     choose.setAttribute('aria-label','上傳檔案（'+title+'）');
     const limit = Number(form.dataset.limit);
-    choose.title = '上傳檔案 · 單檔上限 '+(limit/1048576)+' MB，其他格式請壓縮成 ZIP';
+    const limitLabel = new Intl.NumberFormat('zh-TW',{maximumFractionDigits:2}).format(limit/1048576)+' MB';
+    choose.title = '上傳檔案 · 單檔上限 '+limitLabel;
+    choose.disabled = limit <= 0;
 
     picker.onchange = async () => {
         const file = picker.files[0];
         picker.value = '';
         if (!file || form.inert) return;
         if (!file.size || file.size > limit) {
-            message('請選擇非空白檔案，'+choose.title,true);
+            message('請選擇非空白檔案，單檔上限 '+limitLabel+'。',true);
             return;
         }
-        const part = Number(form.dataset.part);
-        let id = '';
+        const data = new FormData();
+        data.append('file',file);
         form.inert = true;
+        message('上傳中… · '+file.name,false,true);
         try {
-            for (let offset = 0; offset < file.size; offset += part) {
-                const end = Math.min(file.size,offset+part);
-                const data = new FormData();
-                data.append('name',file.name);
-                data.append('size',file.size);
-                data.append('offset',offset);
-                data.append('id',id);
-                data.append('part',file.slice(offset,end),'part.bin');
-                message('上傳中 '+Math.floor(100*offset/file.size)+'% · '+file.name);
-                const response = await fetch(endpoint+'&upload=1',{
-                    method:'POST',headers:{'X-CSRF-Token':form.dataset.token},body:data
-                });
-                if (response.status === 401 || response.status === 403) {
-                    throw new Error('登入已失效或沒有上傳權限，請重新登入。');
-                }
-                if (response.status === 413) throw new Error('伺服器拒收檔案分段（413）。');
-                if (!response.headers.get('content-type')?.includes('application/json')) {
-                    throw new Error('上傳伺服器未回傳有效結果（HTTP '+response.status+'）。');
-                }
-                const result = await response.json();
-                if (!response.ok || result.received !== end || !result.id || (id && id !== result.id)) {
-                    throw new Error(result.error || '分段上傳失敗，請重新選擇檔案。');
-                }
-                id = result.id;
-                if (end === file.size) {
-                    const url = result.url;
-                    if (typeof url !== 'string' || !(url.startsWith(folder) || /^\/download-file\.php\?id=[a-f0-9]{32}(?:&file=.+)?$/.test(url))) {
-                        throw new Error('伺服器未回傳有效的下載連結。');
-                    }
-                    input.value = url;
-                    input.title = result.filename || displayLink(url);
-                    obj[key] = url;
-                    change();
-                    message('已填入下載連結，請按勾勾儲存');
-                }
+            const result = await uploadFile(data, percent=>{
+                message((percent===100?'伺服器處理中…':'上傳中 '+percent+'%')+' · '+file.name,false,true);
+            });
+            const url = result.url;
+            if (result.received !== file.size || typeof url !== 'string' || !url.startsWith(folder)) {
+                throw new Error('伺服器未回傳完整的下載連結。');
             }
+            input.value = url;
+            input.title = result.filename || displayLink(url);
+            obj[key] = url;
+            change();
+            message('已填入下載連結，請按勾勾儲存');
         } catch (error) {
-            const reason = error instanceof TypeError ? '連線中斷，請重新選擇檔案。' : error instanceof SyntaxError ? '伺服器回應格式有誤。' : error.message;
-            message(reason+' 原連結未變更。',true);
+            message(error.message+' 原連結未變更。',true);
         } finally {
             form.inert = false;
         }
     };
-
 }
+function uploadFile(data, progress) {
+    return new Promise((resolve,reject)=>{
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST',endpoint+'&upload=1');
+        xhr.setRequestHeader('X-CSRF-Token',form.dataset.token);
+        xhr.responseType='json';
+        xhr.upload.onprogress=event=>{
+            if (event.lengthComputable) progress(Math.floor(100*event.loaded/event.total));
+        };
+        xhr.onload=()=>{
+            const {status,response} = xhr;
+            if (status === 401 || status === 403) return reject(new Error('登入已失效或沒有上傳權限，請重新登入。'));
+            if (status === 413) return reject(new Error(response?.error || '檔案超過主機的單次上傳上限（413）。'));
+            if (status < 200 || status >= 300 || !response) {
+                return reject(new Error(response?.error || '上傳失敗（HTTP '+status+'）。'));
+            }
+            resolve(response);
+        };
+        xhr.onerror=xhr.onabort=()=>reject(new Error('連線中斷，請重新選擇檔案。'));
+        xhr.send(data);
+    });
+}
+
 function iconButton(parent, icon, title, click, disabled = false) {
     const action = button(parent,'',click,disabled);
     action.className = 'icon-action'+(icon==='trash' ? ' icon-action--danger' : '');

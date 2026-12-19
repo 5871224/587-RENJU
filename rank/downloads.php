@@ -19,7 +19,7 @@ if ($post) {
 try {
     if ($post) {
         if (isset($_GET['upload'])) {
-            echo json_encode(uploadDownloadPart($_POST, $_FILES['part'] ?? [], $_SESSION), JSON_THROW_ON_ERROR);
+            echo json_encode(uploadDownloadFile($_FILES['file'] ?? [], (int)($_SERVER['CONTENT_LENGTH'] ?? 0)), JSON_THROW_ON_ERROR);
             exit;
         }
         $raw = file_get_contents('php://input', false, null, 0, 1048577);
@@ -40,6 +40,9 @@ try {
         exit;
     }
     $document = resourceDocument($MYSQL);
+} catch (DownloadUploadTooLarge $e) {
+    http_response_code(413);
+    exit(json_encode(['error'=>$e->getMessage()],JSON_THROW_ON_ERROR));
 } catch (InvalidArgumentException $e) {
     http_response_code(422);
     exit(json_encode(['error'=>$e->getMessage()]));
@@ -64,7 +67,7 @@ try {
 <div class="app">
 <?php $rankTopbarActive = 'site-resources'; require __DIR__.'/topbar.php'; ?>
 <main class="main">
-<form class="panel" id="download-form" data-part="<?= DOWNLOAD_PART ?>" data-limit="<?= DOWNLOAD_LIMIT ?>" data-accept="<?= '.'.implode(',.', DOWNLOAD_TYPES) ?>" data-token="<?= $_SESSION['download_csrf'] ?>">
+<form class="panel" id="download-form" data-limit="<?= downloadUploadLimit() ?>" data-accept="<?= '.'.implode(',.', DOWNLOAD_TYPES) ?>" data-token="<?= $_SESSION['download_csrf'] ?>">
     <div class="panel-head">
         <h2>線上資源</h2>
         <div class="panel-tools">
@@ -94,5 +97,5 @@ try {
 <script src="bottom-scroll.js?v=20261219flow"></script>
 <script src="resource-drag.js?v=20261219d"></script>
 <script src="admin-scroll.js?v=1"></script>
-<script src="downloads.js?v=15"></script>
+<script src="downloads.js?v=16"></script>
 </body></html>
