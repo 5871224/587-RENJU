@@ -4,7 +4,7 @@ import {mountBoard,legacy,readGame,emptyBoard} from './board.js'
 
 const types={section:'區塊',text:'文字',heading:'標題',board:'互動棋盤',image:'圖片',table:'表格',line:'分隔線',fold:'摺疊內容',video:'影片'}
 const icons={編輯:'M4 20l4-1L20 7l-3-3L5 16zM14 7l3 3',複製:'M9 9h11v12H9zM15 6V3H3v12h3',刪除:'M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7',拖曳:'M9 5h.1M15 5h.1M9 12h.1M15 12h.1M9 19h.1M15 19h.1'}
-let data,doc,timer,dirty=false,pending,status,trash=false,query='',uploading=0
+let data,doc,timer,dirty=false,pending,status,query='',uploading=0
 const bar=(...nodes)=>{const box=el('div','bar');box.append(...nodes);return box}
 function toast(msg){
   document.querySelector('.teachToast')?.remove()
@@ -136,38 +136,37 @@ async function list(){
   const search=field('搜尋教學',query,v=>{query=v;render()})
   const {sheet,body}=managementTable(['排序','分類','教學名稱','發布','棋盤','操作'])
   const create=()=>{if(!data.cats.length)return categories();openDoc({title:'',category:data.cats[0].id,visible:false,blocks:[]})}
-  const barTop=bar(el('h1','','教學管理'),search,btn('分類管理',categories),btn(trash?'返回列表':'回收桶',()=>{trash=!trash;return list()}),link('預覽目錄'),btn('新增教學',create,'primary'))
+  const barTop=bar(el('h1','','教學管理'),search,btn('分類管理',categories),link('預覽目錄'),btn('新增教學',create,'primary'))
   barTop.classList.add('manageHead')
   const empty=el('p','empty')
   app.replaceChildren(barTop,sheet,empty)
   function render(){
-    const shown=data.items.filter(a=>!!Number(a.removed)===trash&&a.title.includes(query))
-    const active=data.items.filter(a=>!Number(a.removed))
-    const order=(i,j)=>reorder('article',active,shown,i,j,()=>{
-      data.items=[...active,...data.items.filter(a=>+a.removed)]
-      render()
-    },sheet)
+    const shown=data.items.filter(a=>a.title.includes(query))
+    const order=(i,j)=>reorder('article',data.items,shown,i,j,render,sheet)
     const rows=shown.map(a=>{
       const row=el('tr')
       function cell(...nodes){const td=el('td');td.append(...nodes);row.append(td)}
-      cell(trash?'':sortGrip(row,a.title,order))
+      cell(sortGrip(row,a.title,order))
       cell(data.cats.find(c=>c.id==a.category)?.name||'')
       cell(a.title||'未命名教學')
-      cell(trash?'':publishSwitch(a.visible,async visible=>{
+      cell(publishSwitch(a.visible,async visible=>{
         await api('visible',{id:a.id,ver:a.ver,visible})
         a.visible=visible;a.ver=Number(a.ver)+1
       }))
       cell(String(a.boards))
-      const act=async op=>{await api(op,{id:a.id,ver:a.ver});data=await api('list');render()}
-      cell(trash?btn('還原',()=>act('recover')):bar(
+      cell(bar(
         btn('編輯',async()=>openDoc(await api('article',{id:a.id}))),
         btn('複製',async()=>{const v=await api('article',{id:a.id});openDoc({...v,id:0,ver:0,visible:false,title:v.title+'（複製）'});changed()}),
-        btn('刪除',()=>confirm('移至回收桶並停止公開？')&&act('trash'),'danger')))
+        btn('刪除',async()=>{
+          if(!confirm('確定刪除「'+(a.title||'未命名教學')+'」？刪除後會停止公開，無法在後台還原。'))return
+          data=await api('delete',{id:a.id,ver:a.ver})
+          render()
+        },'danger')))
       return row
     })
     body.replaceChildren(...rows)
     sheet.hidden=!rows.length;empty.hidden=!!rows.length
-    empty.textContent=query?'找不到符合的教學':trash?'回收桶是空的':'尚未建立教學，請按「新增教學」。'
+    empty.textContent=query?'找不到符合的教學':'尚未建立教學，請按「新增教學」。'
   }
   function categories(){
     const d=popup('分類管理')
@@ -196,7 +195,7 @@ async function list(){
       const order=(i,j)=>reorder('category',data.cats,data.cats,i,j,draw,sheet)
       const rows=data.cats.map(c=>{
         const row=el('tr'),sort=el('td'),actions=el('td')
-        const count=data.items.filter(a=>a.category==c.id&&!+a.removed).length
+        const count=data.items.filter(a=>a.category==c.id).length
         sort.append(sortGrip(row,c.name,order))
         actions.append(bar(btn('編輯',()=>edit(c)),btn('刪除',async()=>{
           if(confirm('刪除分類「'+c.name+'」？'))await save('removeCategory',{id:c.id})
@@ -332,8 +331,8 @@ function openDoc(value){
 }
 async function importBlocks(append){
   const {items}=await api('list'),d=popup('從其他教學匯入')
-  if(!items.some(a=>!+a.removed&&a.id!=doc.id))d.append('尚無其他教學可匯入')
-  for(const a of items.filter(a=>!+a.removed&&a.id!=doc.id)){
+  if(!items.some(a=>a.id!=doc.id))d.append('尚無其他教學可匯入')
+  for(const a of items.filter(a=>a.id!=doc.id)){
     d.append(bar(a.title,btn('選擇區塊',async()=>{
       const v=await api('article',{id:a.id})
       const panel=popup(a.title),boxes=[]

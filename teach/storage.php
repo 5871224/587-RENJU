@@ -19,9 +19,9 @@ function teachCheck($ok,string $message='資料格式錯誤'): void {
     if (!$ok) throw new DomainException($message);
 }
 function teachList(PDO $db,bool $admin): array {
-    $items=$admin ? rows($db,'SELECT a.id,a.title,a.category,a.ver,a.visible,a.removed,
+    $items=$admin ? rows($db,'SELECT a.id,a.title,a.category,a.ver,a.visible,
         (SELECT COALESCE(SUM(CASE WHEN JSON_UNQUOTE(JSON_EXTRACT(b.payload,\'$.type\'))=\'board\' THEN 1 ELSE COALESCE(JSON_LENGTH(JSON_EXTRACT(b.payload,\'$.boards\')),0) END),0) FROM teach_block b WHERE b.article=a.id) boards
-        FROM teach_article a ORDER BY a.pos,a.id')
+        FROM teach_article a WHERE a.removed=0 ORDER BY a.pos,a.id')
         : rows($db,'SELECT a.id,COALESCE(NULLIF(IF(a.live IS NULL,a.title,r.title),\'\'),\'未命名教學\') title,IF(a.live IS NULL,a.category,r.category) category FROM teach_article a LEFT JOIN teach_revision r ON a.live=r.id
             WHERE a.visible=1 AND a.removed=0 ORDER BY a.pos,a.id');
     $cats=rows($db,'SELECT id,name FROM teach_category WHERE pos>=0 ORDER BY pos,id');
@@ -101,7 +101,7 @@ function teachChange(PDO $db,array $p,string $author): array {
         if ($id) teachCheck(tq($db,'SELECT id FROM teach_category WHERE id=? AND pos>=0 FOR UPDATE',[$id])->fetchColumn(),'分類已移除');
         if ($op==='removeCategory') {
             teachCheck($id>0);
-            teachCheck(!tq($db,'SELECT a.id FROM teach_article a LEFT JOIN teach_revision r ON a.live=r.id WHERE a.category=? OR r.category=? LIMIT 1',[$id,$id])->fetchColumn(),'仍有教學使用此分類，請一併檢查回收桶');
+            teachCheck(!tq($db,'SELECT a.id FROM teach_article a LEFT JOIN teach_revision r ON a.live=r.id WHERE a.removed=0 AND (a.category=? OR r.category=?) LIMIT 1',[$id,$id])->fetchColumn(),'仍有教學使用此分類');
             // Negative positions retire categories without breaking existing foreign keys.
             tq($db,'UPDATE teach_category SET pos=-1 WHERE id=?',[$id]);
         } else {
@@ -115,11 +115,11 @@ function teachChange(PDO $db,array $p,string $author): array {
     if ($id) {
         $row=tq($db,'SELECT ver,visible,removed FROM teach_article WHERE id=? FOR UPDATE',[$id])->fetch(PDO::FETCH_ASSOC);
         teachCheck($row && (int)$row['ver']===(int)$p['ver'],'文章已變更，請保留目前內容並重新載入');
-        if ($op==='trash'||$op==='recover') {
-            tq($db,'UPDATE teach_article SET removed=?,visible=0,ver=ver+1 WHERE id=?',[(int)($op==='trash'),$id]);
-            return [];
-        }
         teachCheck(!$row['removed'],'教學已刪除');
+        if ($op==='delete') {
+            tq($db,'UPDATE teach_article SET removed=1,visible=0,ver=ver+1 WHERE id=?',[$id]);
+            return teachList($db,true);
+        }
         if ($op==='visible') {
             if (!empty($p['visible'])) {
                 $doc=teachArticle($db,$id);
