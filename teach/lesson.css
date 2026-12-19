@@ -85,9 +85,14 @@ renju-brief-editor{display:block}
 renju-brief-editor .brief-page-shell{background:transparent;padding-top:0;min-height:0}
 renju-brief-editor .brief-page{max-width:none;padding:0;grid-template-columns:minmax(0,1fr)}
 renju-brief-editor .brief-editor-list{grid-template-columns:minmax(0,1fr);gap:18px}
-.lessonPaper .brief-section-editor{min-width:0;position:relative}
-.lessonPaper .brief-section-editor-head{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) 38px 38px;gap:4px;margin:.83em 0}
-.lessonPaper .brief-title-input{grid-column:1;grid-row:1;padding-block:0;padding-right:0}
+.lessonPaper .brief-section-editor{
+  min-width:0;position:relative;padding:clamp(10px,1.5vw,18px);
+  border:1px solid var(--renju-button-secondary-border);border-radius:10px;background:var(--renju-surface)
+}
+.lessonPaper .brief-section-editor:focus-within{border-color:var(--renju-primary)}
+.lessonPaper .brief-section-editor.dropTarget:not(.is-dragging){outline:2px solid var(--renju-primary)}
+.lessonPaper .brief-section-editor-head{display:grid;align-items:center;grid-template-columns:38px minmax(0,1fr) 38px;gap:4px;margin:0 0 12px}
+.lessonPaper .brief-title-input{padding-block:0;padding-right:0}
 .lessonPaper .brief-rich-editor{display:flow-root;min-height:5em;outline:none;overflow:auto}
 .lessonPaper .brief-section-editor.is-dragging{opacity:.55}
 .lessonPaper .brief-rich-editor [data-board]{display:block;width:100%;cursor:pointer;margin:8px auto}

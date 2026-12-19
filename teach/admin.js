@@ -238,6 +238,59 @@ async function flush(){
 }
 window.onbeforeunload=e=>{if(dirty||pending||uploading){e.preventDefault();e.returnValue=''}}
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&dirty)flush().catch(handle)})
+// The brief component owns the drop and saves the new order.
+function followBlockDrag(host){
+  host.addEventListener('dragstart',event=>{
+    if(!event.target.closest('.brief-drag-handle'))return
+    const session=new AbortController()
+    const options={capture:true,signal:session.signal}
+    const header=document.querySelector('.topbar')
+    const toolbar=host.querySelector('.brief-toolbar')
+    let frame=0,speed=0,last=0,target=null
+    function scroll(now){
+      if(!host.isConnected)return finish()
+      window.scrollBy({top:speed*Math.max(0,Math.min(40,now-last)),behavior:'instant'})
+      last=now
+      frame=requestAnimationFrame(scroll)
+    }
+    function update(y,block){
+      if(target!==block){
+        target?.classList.remove('dropTarget')
+        target=block
+        target?.classList.add('dropTarget')
+      }
+      const top=Math.max(0,header?.getBoundingClientRect().bottom||0)
+      const bottom=Math.min(innerHeight,toolbar?.getBoundingClientRect().top??innerHeight)
+      const edge=Math.min(84,Math.max(0,(bottom-top)/3))
+      speed=0
+      if(edge && y!=null){
+        if(y<top+edge)speed=-.85*Math.min(1,(top+edge-y)/edge)
+        if(y>bottom-edge)speed=.85*Math.min(1,(y-bottom+edge)/edge)
+      }
+      if(speed && !frame){
+        last=performance.now()
+        frame=requestAnimationFrame(scroll)
+      }else if(!speed && frame){
+        cancelAnimationFrame(frame)
+        frame=0
+      }
+    }
+    function finish(){
+      update(null,null)
+      session.abort()
+    }
+    for(const type of ['dragenter','dragover'])window.addEventListener(type,e=>{
+      const block=e.target.closest?.('.brief-section-editor')
+      if(block)e.preventDefault()
+      update(e.clientY,block)
+    },options)
+    window.addEventListener('dragleave',e=>{
+      if(!e.relatedTarget)update(null,null)
+    },options)
+    for(const type of ['drop','dragend','pagehide'])window.addEventListener(type,finish,options)
+  })
+}
+
 function openDoc(value){
   doc=value;dirty=false
   status=el('small')
@@ -310,6 +363,7 @@ function openDoc(value){
     upload:async data=>'/rank/teaching.php?image='+(await api('image',{data})).image
   }
   host.adapter=adapter
+  followBlockDrag(host)
   const observer=new MutationObserver(records=>{if(records.some(r=>r.target.closest?.('.brief-editor-list')))paint()})
   observer.observe(host,{subtree:true,childList:true})
   const leave=async()=>{
