@@ -304,15 +304,18 @@ function renderRow(row,group,i) {
     const item = group.items[i];
     row.dataset.resourceId = groups.indexOf(group)+':'+i;
     row.dataset.resourceCategory = groups.indexOf(group);
+    const category = row.insertCell();
+    category.className = 'resource-category';
+    category.textContent = group.title;
     const handle = row.insertCell();
     handle.className = 'resource-drag-cell';
     handle.append(document.getElementById('drag').content.cloneNode(true));
     const description = group.site ? item.summary.replace(/<br\s*\/?>|<\/p>/gi,'\n').replace(/<[^>]*>/g,'').trim() : item.summary;
-    const values = [group.title,item.name+(group.site && !item.visible ? '（隱藏）' : ''),
+    const values = [item.name+(group.site && !item.visible ? '（隱藏）' : ''),
         group.site ? item.url : displayLink(item.url),item.version,description];
     values.forEach((value,column)=>{
         const cell = row.insertCell();
-        if (column === 2 && /^(?:https?:\/\/|\/(?!\/))/i.test(item.url)) {
+        if (column === 1 && /^(?:https?:\/\/|\/(?!\/))/i.test(item.url)) {
             const link = make(cell,'a',value,'resource-link');
             link.href = item.url;
             link.title = value;
@@ -327,8 +330,6 @@ function renderRow(row,group,i) {
             cell.title = value;
         }
     });
-    const category = row.cells[1];
-    category.className = 'resource-category';
     const label = make(category,'div','','category-label');
     label.append(document.getElementById('drag').content.cloneNode(true));
     label.append(category.firstChild);
@@ -349,8 +350,8 @@ function renderRow(row,group,i) {
 }
 function unmerge() {
     for (const row of body.rows) {
-        row.cells[1].rowSpan = 1;
-        row.cells[1].hidden = false;
+        row.cells[0].rowSpan = 1;
+        row.cells[0].hidden = false;
     }
 }
 function merge() {
@@ -360,8 +361,8 @@ function merge() {
         if (row.hidden) continue;
         if (row.classList.contains('rank-inline-create-row')) { first=null; continue; }
         if (first && first.dataset.resourceCategory === row.dataset.resourceCategory) {
-            row.cells[1].hidden = true;
-            first.cells[1].rowSpan++;
+            row.cells[0].hidden = true;
+            first.cells[0].rowSpan++;
         } else first = row;
     }
 }
@@ -377,7 +378,7 @@ window.RankTableTools.enhance(table,{onChange(visible,sort) {
         buckets.get(key).push(row);
     }
     const keys = Array.from(buckets.keys());
-    if (sort.column !== 1) keys.sort((a,b)=>a-b);
+    if (sort.column !== 0) keys.sort((a,b)=>a-b);
     for (const key of keys) body.append(...buckets.get(key));
     merge();
     window.dispatchEvent(new Event('rank-table-resize'));

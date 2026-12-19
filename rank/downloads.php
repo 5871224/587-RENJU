@@ -47,7 +47,7 @@ try {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>線上資源</title>
 <link rel="stylesheet" href="../renju.css?v=20261109buttons1">
-<link rel="stylesheet" href="admin.css?v=20261109buttons1">
+<link rel="stylesheet" href="admin.css?v=20261219resource">
 <link rel="stylesheet" href="table-tools.css?v=20261024a">
 <link rel="stylesheet" href="downloads.css?v=9">
 </head><body>
@@ -67,7 +67,7 @@ try {
         <div id="fields"></div>
         <div class="table-wrap">
             <table class="data resource-draggable" data-reorder-view="resources" aria-label="線上資源">
-                <thead><tr><th data-no-sort="1">排序</th><th>分類</th><th>名稱</th><th>連結網址</th><th>語言／版本</th><th>介紹</th><th>操作</th></tr></thead>
+                <thead><tr><th>分類</th><th data-no-sort="1">排序</th><th>名稱</th><th>連結網址</th><th>語言／版本</th><th>介紹</th><th>操作</th></tr></thead>
                 <tbody></tbody>
             </table>
         </div>
@@ -83,6 +83,6 @@ try {
 <script id="initial" type="application/json"><?= json_encode($document,JSON_HEX_TAG|JSON_THROW_ON_ERROR) ?></script>
 <script src="table-tools.js?v=20261023e"></script>
 <script src="bottom-scroll.js?v=20261024a"></script>
-<script src="resource-drag.js?v=20261219b"></script>
-<script src="downloads.js?v=9"></script>
+<script src="resource-drag.js?v=20261219c"></script>
+<script src="downloads.js?v=10"></script>
 </body></html>
