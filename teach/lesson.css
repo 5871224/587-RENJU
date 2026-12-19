@@ -102,7 +102,25 @@ renju-brief-editor .brief-editor-list{grid-template-columns:minmax(0,1fr);gap:18
   border:1px solid var(--renju-button-secondary-border);border-radius:10px;background:var(--renju-surface)
 }
 .lessonPaper .brief-section-editor:focus-within{border-color:var(--renju-primary)}
-.lessonPaper .brief-section-editor.dropTarget:not(.is-dragging){outline:2px solid var(--renju-primary)}
+/* moveBlock inserts at the target index after removing the source. */
+.lessonPaper .brief-section-editor.dropTarget:not(.is-dragging){
+  --drop-edge:0;--drop-direction:" 前方";
+  outline:3px solid #075dcc;outline-offset:1px;background:#e8f3ff
+}
+.lessonPaper .brief-section-editor.is-dragging ~ .brief-section-editor.dropTarget{
+  --drop-edge:100%;--drop-direction:" 後方"
+}
+.lessonPaper .brief-section-editor.dropTarget:not(.is-dragging)::after{
+  content:"";position:absolute;pointer-events:none;z-index:3;
+  top:var(--drop-edge);transform:translateY(-50%);left:0;right:0;
+  height:7px;border-radius:5px;background:#075dcc;box-shadow:0 0 0 2px white
+}
+.lessonPaper .brief-section-editor.dropTarget:not(.is-dragging)::before{
+  content:"放到藍框區塊" var(--drop-direction);position:fixed;pointer-events:none;
+  top:12px;left:50%;transform:translateX(-50%);z-index:10000;
+  background:#0648a0;color:white;font:bold 16px/1.5 sans-serif;
+  padding:6px 16px;border-radius:8px;white-space:nowrap;box-shadow:0 2px 8px #0003
+}
 .lessonPaper .brief-section-editor-head{display:grid;align-items:center;grid-template-columns:38px minmax(0,1fr) 38px;gap:4px;margin:0 0 12px}
 .lessonPaper .brief-title-input{padding-block:0;padding-right:0}
 .lessonPaper .brief-rich-editor{display:flow-root;min-height:5em;outline:none;overflow:auto}
