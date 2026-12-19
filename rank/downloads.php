@@ -89,7 +89,7 @@ try {
 <template id="upload"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V3m-6 6 6-6 6 6M4 15v5h16v-5"/></svg></template>
 <template id="trash"><?= rankActionIcon('delete') ?></template>
 <script id="initial" type="application/json"><?= json_encode($document,JSON_HEX_TAG|JSON_THROW_ON_ERROR) ?></script>
-<script src="downloads.js?v=4"></script>
+<script src="downloads.js?v=5"></script>
 <script src="table-tools.js?v=20261023e"></script>
 <script src="bottom-scroll.js?v=20261024a"></script>
 <script src="resource-drag.js?v=20261219"></script>

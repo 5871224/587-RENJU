@@ -126,11 +126,13 @@ function iconButton(parent, icon, title, click, disabled = false) {
     return action;
 }
 
-function begin() {
+let rowEdit = null;
+function begin(activeRow = null) {
     table.dataset.editing = '1';
     document.getElementById('add-item').disabled = true;
     document.getElementById('settings').disabled = true;
-    body.inert = true;
+    table.tHead.inert = true;
+    for (const row of body.rows) row.inert = row !== activeRow;
 }
 function finishButtons(parent) {
     const save = button(parent,'儲存',null);
@@ -138,8 +140,41 @@ function finishButtons(parent) {
     save.classList.add('primary');
     button(parent,'取消',()=>{
         dirty = false;
-        location.replace(endpoint);
+        if (rowEdit) closeRow();
+        else location.replace(endpoint);
     });
+}
+function closeRow() {
+    const {row,group,index} = rowEdit;
+    rowEdit = null;
+    delete table.dataset.editing;
+    table.tHead.inert = false;
+    for (const entry of body.rows) entry.inert = false;
+    document.getElementById('add-item').disabled = false;
+    document.getElementById('settings').disabled = false;
+    if (index < 0) row.parentElement.remove();
+    else {
+        row.classList.remove('rank-inline-create-row');
+        row.replaceChildren();
+        renderRow(row,group,index);
+        row.querySelector('[aria-label="修改"]').focus({preventScroll:true});
+    }
+    window.dispatchEvent(new Event('rank-table-resize'));
+}
+function submission() {
+    if (!rowEdit) return state;
+    const {group,index,target,item} = rowEdit;
+    for (const key of Object.keys(item)) {
+        if (typeof item[key] === 'string') item[key] = item[key].trim();
+    }
+    const payload = structuredClone(state);
+    const source = payload.page.groups[groups.indexOf(group)].items;
+    if (index >= 0 && group === target) source[index] = item;
+    else {
+        if (index >= 0) source.splice(index,1);
+        payload.page.groups[groups.indexOf(target)].items.unshift(item);
+    }
+    return payload;
 }
 async function save() {
     if (form.inert) return;
@@ -147,12 +182,18 @@ async function save() {
     try {
         const response = await fetch(endpoint,{
             method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':form.dataset.token},
-            body:JSON.stringify(state)
+            body:JSON.stringify(submission())
         });
         const result = await response.json();
         if (!response.ok || !result.revision) throw new Error(result.error || '儲存失敗');
         dirty = false;
-        location.replace(endpoint+'&saved=1');
+        if (rowEdit && rowEdit.index >= 0 && rowEdit.group === rowEdit.target) {
+            state.revision = result.revision;
+            rowEdit.group.items[rowEdit.index] = rowEdit.item;
+            form.inert = false;
+            closeRow();
+            message('資料已更新');
+        } else location.replace(endpoint+'&saved=1');
     } catch (error) {
         form.inert = false;
         throw error;
@@ -173,32 +214,21 @@ function select(parent,label,values,index,update) {
     input.selectedIndex = index;
     input.onchange = ()=>{update(input.selectedIndex);change();};
 }
-function edit(group,index) {
-    begin();
-    let item = group.items[index];
-    const adding = !item;
-    let grid,actions;
-    if (adding) {
-        item = {name:'',url:'',visible:true};
-        group.items.unshift(item);
+function edit(group,index,row = null) {
+    begin(row);
+    if (!row) {
         const newBody = table.createTBody();
         table.insertBefore(newBody,body);
-        const row = newBody.insertRow();
-        row.className = 'rank-inline-create-row';
-        make(row.insertCell(),'span','自動產生','rank-inline-auto');
-        grid = ()=>row.insertCell();
-        actions = row;
-    } else {
-        const panel = make(fields,'div','','edit-panel');
-        make(panel,'h3','修改程式下載資料');
-        const layout = make(panel,'div','','edit-grid');
-        grid = ()=>layout;
-        actions = make(panel,'div','','edit-actions');
+        row = newBody.insertRow();
     }
+    const item = index < 0 ? {name:'',url:'',visible:true} : {...group.items[index]};
+    rowEdit = {row,group,index,target:group,item};
+    row.replaceChildren();
+    row.classList.add('rank-inline-create-row');
+    const grid = ()=>row.insertCell();
+    make(grid(),'span',index < 0 ? '自動產生' : '—','rank-inline-auto');
     select(grid(),'分類',groups.map(g=>g.title),groups.indexOf(group),i=>{
-        group.items.splice(group.items.indexOf(item),1);
-        group = groups[i];
-        group.items.unshift(item);
+        rowEdit.target = groups[i];
     });
     const name = field(grid(),item,'name','名稱');
     downloadLink(grid(),item,'url','下載網址');
@@ -211,11 +241,11 @@ function edit(group,index) {
     field(note,item,'note','說明文字','textarea');
     downloadLink(note,item,'noteUrl','說明網址');
     select(grid(),'顯示',['顯示','隱藏'],item.visible ? 0 : 1,i=>item.visible=i===0);
-    const bar = adding ? actions.insertCell() : actions;
-    if (adding) bar.className = 'actions-cell rank-inline-create-actions';
+    const bar = grid();
+    bar.className = 'actions-cell rank-inline-create-actions';
     finishButtons(bar);
     name.focus({preventScroll:true});
-    name.scrollIntoView({block:'center',inline:'nearest'});
+    row.scrollIntoView({block:'nearest',inline:'nearest'});
     window.dispatchEvent(new Event('rank-table-resize'));
 }
 function settings() {
@@ -257,10 +287,10 @@ function settings() {
 document.getElementById('settings').onclick = settings;
 document.getElementById('add-item').onclick = ()=>edit(groups[0],-1);
 document.getElementById('add-item').disabled = !groups.length;
-groups.forEach((group,g)=>group.items.forEach((item,i)=>{
-    const row = body.insertRow();
+function renderRow(row,group,i) {
+    const item = group.items[i];
     row.dataset.resourceId = i;
-    row.dataset.resourceCategory = g;
+    row.dataset.resourceCategory = groups.indexOf(group);
     const handle = row.insertCell();
     handle.className = 'resource-drag-cell';
     handle.append(document.getElementById('drag').content.cloneNode(true));
@@ -272,14 +302,15 @@ groups.forEach((group,g)=>group.items.forEach((item,i)=>{
     });
     const actions = row.insertCell();
     actions.className = 'actions-cell';
-    iconButton(actions,'edit','修改',()=>edit(group,i));
+    iconButton(actions,'edit','修改',()=>edit(group,i,row));
     iconButton(actions,'trash','刪除',async()=>{
         if (!confirm('確定要刪除「'+item.name+'」嗎？')) return;
         group.items.splice(i,1);
         try { await save(); }
         catch(e) { group.items.splice(i,0,item);message(e.message,true); }
     });
-}));
+}
+groups.forEach(group=>group.items.forEach((_,i)=>renderRow(body.insertRow(),group,i)));
 window.saveDownloadOrder = async (category,ids)=>{
     const group = groups[Number(category)];
     if (table.dataset.editing || ids.length!==group.items.length || new Set(ids).size!==ids.length) throw new Error('請重新載入後再排序');
