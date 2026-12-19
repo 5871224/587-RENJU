@@ -73,10 +73,18 @@ ORDER BY TT.賽號 ASC");
 	echo $DATA;
 	echo "</div>";
 
-	if ($R[0]['戰績'] > 0) {
-		echo "<div class='tourb-legacy'>";
-		echo file_get_contents("../game/" . $R[0]['戰績'] . ".htm");
-		echo "</div>";
+	require_once __DIR__ . '/tournament-result.php';
+	try {
+		$code = tournamentResultCode($R[0]['戰績'] ?? null);
+		if ($code !== null) {
+			$html = tournamentResultHtml($MYSQL, $code);
+			if (trim((string)$html) !== '') {
+				echo "<div class='tourb-legacy'>" . $html . "</div>";
+			}
+		}
+	} catch (Exception $e) {
+		error_log('tourb 戰績 ' . $TT . ' ' . $e->getMessage());
+		echo '<div class="swiss-empty">歷史戰績讀取失敗。</div>';
 	}
 
 	// tourb.php?TOUR=賽號只用來定位賽標。一般賽制同賽標逐場顯示；挑戰賽則依賽標合併成一個區塊。

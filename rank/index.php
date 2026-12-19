@@ -662,6 +662,7 @@ try {
                 <a class="btn primary" data-rank-create-trigger href="<?= h(listUrl($view, $q, $searchField, ['new' => 1])) ?>">＋ 新增</a>
                 <?php if ($view === 'games'): ?><a class="btn" href="renjunet-game-import.php">從 RenjuNet 匯入棋譜</a><?php endif; ?>
                 <?php if ($view === 'tournaments'): ?>
+                    <a class="btn" href="tournament-result.php">歷史戰績 HTML</a>
                 <a class="btn" href="sched-import.php">從 Sched 匯入比賽</a>
                 <a class="btn" href="player-transfer.php">轉移棋手</a>
                 <details class="shift-tool">
