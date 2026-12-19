@@ -46,7 +46,9 @@ try {
 } catch (Throwable $e) {
     error_log('Rank downloads: '.$e->getMessage());
     http_response_code(500);
-    exit($post ? '{"error":"寫入失敗，請稍後再試。"}' : '線上資源載入失敗，請稍後再試。');
+    exit($post
+        ? (isset($_GET['upload']) ? '{"error":"伺服器無法儲存檔案。"}' : '{"error":"寫入失敗，請稍後再試。"}')
+        : '線上資源載入失敗，請稍後再試。');
 }
 ?>
 <!doctype html>
@@ -57,7 +59,7 @@ try {
 <link rel="stylesheet" href="../renju.css?v=20261109buttons1">
 <link rel="stylesheet" href="admin.css?v=20261219resource">
 <link rel="stylesheet" href="table-tools.css?v=20261024a">
-<link rel="stylesheet" href="downloads.css?v=13">
+<link rel="stylesheet" href="downloads.css?v=14">
 </head><body>
 <div class="app">
 <?php $rankTopbarActive = 'site-resources'; require __DIR__.'/topbar.php'; ?>
@@ -84,11 +86,13 @@ try {
 <template id="drag"><button class="resource-drag-handle" type="button" aria-label="拖曳以調整排序" title="拖曳調整排序"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 7h12M6 12h12M6 17h12"/></svg></button></template>
 <template id="edit"><?= rankActionIcon('edit') ?></template>
 <template id="upload"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V3m-6 6 6-6 6 6M4 15v5h16v-5"/></svg></template>
+<template id="save"><?= rankActionIcon('save') ?></template>
+<template id="cancel"><?= rankActionIcon('cancel') ?></template>
 <template id="trash"><?= rankActionIcon('delete') ?></template>
 <script id="initial" type="application/json"><?= json_encode($document,JSON_HEX_TAG|JSON_THROW_ON_ERROR) ?></script>
 <script src="table-tools.js?v=20261219scroll"></script>
 <script src="bottom-scroll.js?v=20261219flow"></script>
 <script src="resource-drag.js?v=20261219d"></script>
 <script src="admin-scroll.js?v=1"></script>
-<script src="downloads.js?v=14"></script>
+<script src="downloads.js?v=15"></script>
 </body></html>

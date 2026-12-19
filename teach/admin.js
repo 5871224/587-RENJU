@@ -2,7 +2,7 @@ import {app,el,article,link,rich,videoID} from './view.js?v=20261219e'
 import {mountBoard,legacy,readGame,emptyBoard} from './board.js'
 
 const types={section:'區塊',text:'文字',heading:'標題',board:'互動棋盤',image:'圖片',table:'表格',line:'分隔線',fold:'摺疊內容',video:'影片'}
-const icons={編輯:'M4 20l4-1L20 7l-3-3L5 16zM14 7l3 3',複製:'M9 9h11v12H9zM15 6V3H3v12h3',刪除:'M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7',拖曳:'M6 7h12M6 12h12M6 17h12'}
+const icons={編輯:'M4 20l4-1L20 7l-3-3L5 16zM14 7l3 3',複製:'M9 9h11v12H9zM15 6V3H3v12h3',刪除:'M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7',拖曳:'M6 7h12M6 12h12M6 17h12',儲存:'m5 12 4 4L19 6',取消:'m6 6 12 12M18 6 6 18'}
 let data,doc,timer,dirty=false,pending,status,uploading=0
 const bar=(...nodes)=>{const box=el('div','bar');box.append(...nodes);return box}
 function toast(msg){
@@ -27,7 +27,7 @@ function btn(name,fn,cls=''){
     b.classList.add('icon')
     b.title=name;b.setAttribute('aria-label',name)
     const svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
-    svg.setAttribute('viewBox','0 0 24 24')
+    svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true')
     const path=document.createElementNS(svg.namespaceURI,'path')
     path.setAttribute('d',icons[name]);svg.append(path);b.replaceChildren(svg)
   }
@@ -73,7 +73,7 @@ const addCategory=btn('新增分類',()=>{
   const row=body.insertRow(0)
   const cell=row.insertCell()
   cell.colSpan=5
-  row.insertCell() // Keep the fixed action column separate from the category form.
+  row.insertCell() // Keep the action column separate from the category form.
   rename(cell,null)
   window.scrollTo(0,0)
 })
@@ -111,6 +111,7 @@ function rename(cell,c,a){
     else await changeList('category',{id:c?.id,name})
   },'primary')
   const form=bar(input,save,btn('取消',render))
+  form.classList.add('lessonInlineEdit')
   input.onkeydown=e=>{
     if(e.isComposing)return
     if(e.key==='Enter')save.click()

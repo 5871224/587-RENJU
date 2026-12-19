@@ -28,6 +28,9 @@
 #lesson .lessonList .bar:has(input){flex-wrap:wrap;max-width:420px}
 #lesson .lessonList .bar input{flex:1 1 140px;min-width:120px}
 #lesson .lessonList .btn.icon{display:inline-flex;align-items:center;justify-content:center;flex:none;width:29px;min-height:29px;padding:4px;border-color:transparent;background:transparent}
+#lesson .lessonList .lessonInlineEdit input,
+#lesson .lessonList .lessonInlineEdit .btn.icon{box-sizing:border-box;height:36px;min-height:36px}
+#lesson .lessonList .lessonInlineEdit .btn.icon{width:36px}
 #lesson .lessonList .btn.icon:hover{background:var(--renju-primary-soft)}
 .lessonList .btn.icon svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .lessonList .publishSwitch{vertical-align:middle}

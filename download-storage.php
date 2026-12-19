@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-const DOWNLOAD_PART = 524288;
+const DOWNLOAD_PART = 262144;
 const DOWNLOAD_LIMIT = 100 * 1024 * 1024;
 const DOWNLOAD_TYPES = ['zip','rar','7z','gz','tar','apk','exe','msi','dmg','lib','5db','db','sgf','ren','rnj','pos','txt','csv','json','pdf','doc','docx','xls','xlsx','xlsm','ppt','pptx','png','jpg','jpeg','webp'];
 
@@ -27,7 +27,10 @@ function ensureDownloadStorage(PDO $db): void
 function uploadDownloadPart(PDO $db, array $data, array $file): array
 {
     if (($file['error'] ?? null) !== UPLOAD_ERR_OK || !is_uploaded_file($file['tmp_name'])) {
-        throw new InvalidArgumentException('未收到完整檔案，請重新選檔上傳。');
+        if (in_array($file['error'] ?? null, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)) {
+            throw new InvalidArgumentException('分段超過伺服器上傳上限。');
+        }
+        throw new InvalidArgumentException('未收到完整檔案分段，請重新選檔上傳。');
     }
     $offset = filter_var($data['offset'] ?? null, FILTER_VALIDATE_INT);
     $size = filter_var($data['size'] ?? null, FILTER_VALIDATE_INT);
@@ -52,7 +55,7 @@ function uploadDownloadPart(PDO $db, array $data, array $file): array
     $bytes = file_get_contents($file['tmp_name']);
     if ($bytes === false || strlen($bytes) !== $file['size']) throw new RuntimeException('Incomplete read');
     $next = $offset + strlen($bytes);
-    $url = null;
+    $url = $filename = null;
     $db->beginTransaction();
     try {
         if (!$offset) {
@@ -64,27 +67,36 @@ function uploadDownloadPart(PDO $db, array $data, array $file): array
         $db->prepare('INSERT INTO SITE_DOWNLOAD_PART(file_id,byte_offset,payload) VALUES (?,?,UNHEX(?))')
             ->execute([$id,$offset,bin2hex($bytes)]);
         if ($next === $size) {
-            $url = publishDownload($db,$id,$size);
-            $db->prepare('DELETE FROM SITE_DOWNLOAD_FILE WHERE id=?')->execute([$id]);
+            $filename = downloadStoredName($db,$id);
+            $url = publishDownload($db,$id,$size,$filename);
+            if ($url !== null) {
+                $db->prepare('DELETE FROM SITE_DOWNLOAD_FILE WHERE id=?')->execute([$id]);
+            } else {
+                // The existing attachment endpoint serves completed DB uploads on read-only hosts.
+                $url = '/download-file.php?id='.$id.'&file='.rawurlencode($filename);
+            }
         }
         $db->commit();
     } catch (Throwable $e) {
         if ($db->inTransaction()) $db->rollBack();
         throw $e;
     }
-    return ['id'=>$id, 'received'=>$next,  'url'=>$url];
+    return ['id'=>$id, 'received'=>$next, 'url'=>$url, 'filename'=>$filename];
 }
 
-/** Publish complete uploads only. The directory serves attachments with no script handler. */
-function publishDownload(PDO $db, string $id, int $size): string
+function downloadStoredName(PDO $db, string $id): string
 {
-    $dir = __DIR__.'/program/0/';
-    if (!is_file($dir.'.htaccess') || !is_writable($dir)) {
-        throw new InvalidArgumentException('下載目錄尚未開放寫入，請檢查主機權限。');
-    }
     $lookup = $db->prepare('SELECT filename FROM SITE_DOWNLOAD_FILE WHERE id=?');
     $lookup->execute([$id]);
     $name = (string)$lookup->fetchColumn();
+    return $name;
+}
+
+/** Publish as a static attachment when possible, otherwise keep the completed DB copy. */
+function publishDownload(PDO $db, string $id, int $size, string &$name): ?string
+{
+    $dir = __DIR__.'/program/0/';
+    if (!is_file($dir.'.htaccess') || !is_writable($dir) || !function_exists('mb_strcut')) return null;
     $ext = strtolower(pathinfo($name,PATHINFO_EXTENSION));
     if (!in_array($ext,DOWNLOAD_TYPES,true)) throw new InvalidArgumentException('不支援此格式。');
     $stem = trim(preg_replace('/[^\pL\pN _().-]+/u','_',pathinfo($name,PATHINFO_FILENAME)),'. ');
@@ -92,27 +104,33 @@ function publishDownload(PDO $db, string $id, int $size): string
     $stem = mb_strcut($stem ?: 'download',0,210,'UTF-8');
     $filename = $stem.'.'.$ext;
     $tmp = $dir.'.'.$id.'.part';
-    $out = fopen($tmp,'xb');
-    if (!$out) throw new RuntimeException('Unable to create staging file');
+    $out = @fopen($tmp,'xb');
+    if (!$out) return null;
     try {
         $part = $db->prepare('SELECT payload FROM SITE_DOWNLOAD_PART WHERE file_id=? AND byte_offset=?');
         for ($offset=0; $offset<$size; $offset+=DOWNLOAD_PART) {
             $part->execute([$id,$offset]);
             $chunk = $part->fetchColumn();
-            if (!is_string($chunk) || strlen($chunk)!==min(DOWNLOAD_PART,$size-$offset)
-                || fwrite($out,$chunk)!==strlen($chunk)) throw new RuntimeException('Incomplete download');
+            if (!is_string($chunk) || strlen($chunk)!==min(DOWNLOAD_PART,$size-$offset)) {
+                throw new RuntimeException('Incomplete download');
+            }
+            if (@fwrite($out,$chunk)!==strlen($chunk)) return null;
         }
-        if (!fflush($out)) throw new RuntimeException('Unable to flush download');
+        if (!@fflush($out)) return null;
         fclose($out);
         // Reserve a new name exclusively, then atomically replace only that empty reservation.
-        if (file_exists($dir.$filename)) $filename = $stem.'-'.substr($id,0,10).'.'.$ext;
-        $reservation = fopen($dir.$filename,'xb');
-        if (!$reservation) throw new RuntimeException('Unable to reserve file name');
-        fclose($reservation);
-        if (!rename($tmp,$dir.$filename)) {
-            unlink($dir.$filename);
-            throw new RuntimeException('Unable to publish download');
+        $reservation = @fopen($dir.$filename,'xb');
+        if (!$reservation && file_exists($dir.$filename)) {
+            $filename = $stem.'-'.substr($id,0,10).'.'.$ext;
+            $reservation = @fopen($dir.$filename,'xb');
         }
+        if (!$reservation) return null;
+        fclose($reservation);
+        if (!@rename($tmp,$dir.$filename)) {
+            @unlink($dir.$filename);
+            return null;
+        }
+        $name = $filename;
         return '/program/0/'.rawurlencode($filename);
     } finally {
         if (is_resource($out)) fclose($out);

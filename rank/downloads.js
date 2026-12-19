@@ -13,6 +13,13 @@ function displayLink(url) {
     const name = url.slice(folder.length);
     try { return decodeURIComponent(name); } catch { return name; }
 }
+function linkLabel(url) {
+    if (url.startsWith('/download-file.php?')) {
+        const filename = new URLSearchParams(url.split('?')[1]).get('file');
+        if (filename) return filename;
+    }
+    return displayLink(url);
+}
 function programUrl(value) {
     const url = value.trim();
     if (/^https?:\/\//i.test(url) || url.startsWith('/download-file.php?id=')) return url;
@@ -49,7 +56,7 @@ function button(parent, title, click, disabled = false) {
 function field(parent,obj,key,label,type='text') {
     const input = make(parent,type==='textarea'?'textarea':'input');
     input.setAttribute('aria-label',label);
-    if (type==='textarea') input.rows=2;
+    if (type==='textarea') input.rows=1;
     else input.type=type;
     input.value = obj[key] || '';
     input.placeholder = label;
@@ -94,25 +101,32 @@ function downloadLink(parent, obj, key, title) {
                     method:'POST',headers:{'X-CSRF-Token':form.dataset.token},body:data
                 });
                 if (response.status === 401 || response.status === 403) {
-                    message('登入已失效，請重新登入。',true);
-                    return;
+                    throw new Error('登入已失效或沒有上傳權限，請重新登入。');
+                }
+                if (response.status === 413) throw new Error('伺服器拒收檔案分段（413）。');
+                if (!response.headers.get('content-type')?.includes('application/json')) {
+                    throw new Error('上傳伺服器未回傳有效結果（HTTP '+response.status+'）。');
                 }
                 const result = await response.json();
                 if (!response.ok || result.received !== end || !result.id || (id && id !== result.id)) {
-                    message(result.error || '分段上傳失敗，請重新選擇檔案。',true);
-                    return;
+                    throw new Error(result.error || '分段上傳失敗，請重新選擇檔案。');
                 }
                 id = result.id;
                 if (end === file.size) {
-                    if (!result.url) throw new Error('Missing file URL');
-                    input.value = displayLink(result.url);
-                    input.dispatchEvent(new Event('input'));
-
-                    message('已填入下載網址，請按儲存');
+                    const url = result.url;
+                    if (typeof url !== 'string' || !(url.startsWith(folder) || /^\/download-file\.php\?id=[a-f0-9]{32}(?:&file=.+)?$/.test(url))) {
+                        throw new Error('伺服器未回傳有效的下載連結。');
+                    }
+                    input.value = url;
+                    input.title = result.filename || displayLink(url);
+                    obj[key] = url;
+                    change();
+                    message('已填入下載連結，請按勾勾儲存');
                 }
             }
-        } catch {
-            message('上傳未完成，請檢查網路後重試。',true);
+        } catch (error) {
+            const reason = error instanceof TypeError ? '連線中斷，請重新選擇檔案。' : error instanceof SyntaxError ? '伺服器回應格式有誤。' : error.message;
+            message(reason+' 原連結未變更。',true);
         } finally {
             form.inert = false;
         }
@@ -139,10 +153,9 @@ function begin(activeRow = null) {
     for (const row of body.rows) row.inert = row !== activeRow;
 }
 function finishButtons(parent) {
-    const save = button(parent,'儲存',null);
+    const save = iconButton(parent,'save','儲存',null);
     save.type = 'submit';
-    save.classList.add('primary');
-    button(parent,'取消',()=>{
+    iconButton(parent,'cancel','取消',()=>{
         dirty = false;
         if (rowEdit) closeRow();
         else cancelRename();
@@ -309,7 +322,7 @@ function renderRow(row,group,i) {
     handle.append(document.getElementById('drag').content.cloneNode(true));
     const description = item.html ? item.summary.replace(/<br\s*\/?>|<\/p>/gi,'\n').replace(/<[^>]*>/g,'').trim() : item.summary;
     const values = [item.name+(item.visible === false ? '（隱藏）' : ''),
-        displayLink(item.url),item.version,description];
+        linkLabel(item.url),item.version,description];
     values.forEach((value,column)=>{
         const cell = row.insertCell();
         if (column === 1 && /^(?:https?:\/\/|\/(?!\/))/i.test(item.url)) {

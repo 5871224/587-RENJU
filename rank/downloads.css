@@ -1,7 +1,13 @@
-#download-form .download-link { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:5px; align-items:end; }
+#download-form .download-link { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:5px; align-items:start; }
 #download-form [hidden] { display:none; }
-#download-form .rank-inline-create-row .download-link { min-width:220px; margin-top:4px; }
-#download-form .rank-inline-create-row textarea { min-height:78px; }
+#download-form { --resource-edit-height:36px; }
+#download-form .rank-inline-create-row .download-link { min-width:220px; }
+#download-form .rank-inline-create-row :is(input:not([type=file]),textarea),
+#download-form .category-edit input { min-height:var(--resource-edit-height); }
+#download-form .rank-inline-create-row :is(input:not([type=file]),textarea),
+#download-form .category-edit input { box-sizing:border-box; height:var(--resource-edit-height); }
+#download-form :is(.rank-inline-create-row,.category-edit) .icon-action { --rank-action-size:var(--resource-edit-height); }
+#download-form .rank-inline-create-row > td { padding-block:8px; vertical-align:top; }
 #download-form th:nth-child(4), #download-form tbody tr:not(.rank-inline-create-row) td:nth-child(4) { width:165px; }
 #download-form .resource-link { display:block; width:149px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; text-decoration:underline; text-underline-offset:2px; }
 #download-form .icon-action:disabled { opacity:.4; }
@@ -21,9 +27,11 @@
 #download-form .category-label { gap:5px; }
 #download-form .category-edit { display:grid; grid-template-columns:1fr 1fr; gap:5px; }
 #download-form .category-edit input { grid-column:1/-1; width:100%; min-width:0; padding:7px; font:inherit; border:1px solid #b8c9d9; border-radius:6px; }
-#download-form .category-edit .btn { min-height:32px; padding:4px 8px; font-size:13px; }
+#download-form .category-edit .icon-action { justify-self:start; }
+#download-form .rank-inline-create-actions .icon-action + .icon-action { margin-inline-start:3px !important; }
+#download-form table.data .rank-inline-create-actions { padding-inline:6px; }
 
-/* Reserve a real trailing cell for the shared fixed-action column. */
+/* Keep the normal trailing action column aligned with its header. */
 #download-form table.data :is(th,td):last-child {
     box-sizing:border-box;
     width:90px;
