@@ -93,9 +93,19 @@ function teachChange(PDO $db,array $p,string $author): array {
         $keys=$ids;
         sort($keys);sort($current);
         teachCheck($keys===$current,'排序清單不完整');
+        // Move the lesson and update the order in the same transaction.
+        if (!$categoryOrder && $id) {
+            $category=(int)($p['category']??0);
+            $article=tq($db,'SELECT category,ver FROM teach_article WHERE id=? AND removed=0',[$id])->fetch(PDO::FETCH_ASSOC);
+            teachCheck($article && (int)$article['ver']===(int)($p['ver']??-1),'教學已變更，請重新整理');
+            if ($category!==(int)$article['category']) {
+                teachCheck(tq($db,'SELECT id FROM teach_category WHERE id=? AND pos>=0 FOR UPDATE',[$category])->fetchColumn(),'分類已移除');
+                tq($db,'UPDATE teach_article SET category=?,live=NULL,ver=ver+1 WHERE id=?',[$category,$id]);
+            }
+        }
         $q=$db->prepare("UPDATE $table SET pos=? WHERE id=?");
         foreach ($ids as $pos=>$key) $q->execute([$pos+1,$key]);
-        return [];
+        return teachList($db,true);
     }
     if ($op==='category'||$op==='removeCategory') {
         if ($id) teachCheck(tq($db,'SELECT id FROM teach_category WHERE id=? AND pos>=0 FOR UPDATE',[$id])->fetchColumn(),'分類已移除');
@@ -116,6 +126,12 @@ function teachChange(PDO $db,array $p,string $author): array {
         $row=tq($db,'SELECT ver,visible,removed FROM teach_article WHERE id=? FOR UPDATE',[$id])->fetch(PDO::FETCH_ASSOC);
         teachCheck($row && (int)$row['ver']===(int)$p['ver'],'文章已變更，請保留目前內容並重新載入');
         teachCheck(!$row['removed'],'教學已刪除');
+        if ($op==='rename') {
+            $title=trim($p['title']??'');
+            teachCheck($title!=='' && strlen($title)<=200,'請填寫教學名稱，長度上限為 200 位元組');
+            tq($db,'UPDATE teach_article SET title=?,live=NULL,ver=ver+1 WHERE id=?',[$title,$id]);
+            return teachList($db,true);
+        }
         if ($op==='delete') {
             tq($db,'UPDATE teach_article SET removed=1,visible=0,ver=ver+1 WHERE id=?',[$id]);
             return teachList($db,true);

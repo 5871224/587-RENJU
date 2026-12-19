@@ -47,9 +47,10 @@ preg_match_all('~href="(/Sched/assets/[a-zA-Z0-9_.-]+\.css)"~',$entry,$styles);
   }
 }
 </style>
-<link rel="stylesheet" href="/teach/lesson.css?v=20261219f">
+<link rel="stylesheet" href="/teach/lesson.css?v=20261219g">
 </head><body>
 <?php require __DIR__.'/topbar.php'; ?>
 <main id="lesson" data-lesson-editor="<?= $module[1]??'' ?>" data-token="<?= $_SESSION['teach_token'] ?>">正在載入教學管理…</main>
-<script type="module" src="/teach/admin.js?v=20261219f"></script>
+<script src="resource-drag.js?v=20261219d"></script>
+<script type="module" src="/teach/admin.js?v=20261219g"></script>
 </body></html>
