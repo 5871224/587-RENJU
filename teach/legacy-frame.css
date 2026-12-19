@@ -1,0 +1,12 @@
+html,body{margin:0;padding:0}
+.board587{float:none;display:flow-root;padding:0 3px 5px}
+.board587 .boardtable{width:100%;border-spacing:0}
+.board587 table.board{width:100%;height:auto;aspect-ratio:1}
+.board587 .TDboard,.board587 .TDcomment{padding:0}
+.board587 .TDcomment{padding-top:4px}
+.board587 .button-fixed-bottom{display:flex;gap:4px;margin-top:4px}
+.board587 .button-fixed-bottom button{min-width:0;width:auto;flex:1}
+.board587 .button-fixed-bottom :is(.edit-btn,.share-wrapper,br),.board587.hide-controls .button-fixed-bottom{display:none}
+@media(max-width:440px){
+  .board587 table.board{font-size:clamp(8px,4vw,16px)!important;line-height:1!important}
+}

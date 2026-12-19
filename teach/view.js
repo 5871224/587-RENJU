@@ -1,5 +1,5 @@
 import {sanitizeBriefEditorHtml} from '/Sched/assets/block-editor-v1.js?v=20261219b'
-import {mountBoard} from './board.js?v=20261219import'
+import {mountPlayback} from './legacy-playback.js?v=1'
 
 export const app=document.querySelector('#lesson')
 export function el(tag,cls='',text=''){
@@ -59,7 +59,7 @@ export function article(doc,data){
         if(!board)continue
         const box=el('span','board '+(board.layout||'left'))
         box.style.maxWidth=(Number(board.width)||430)+'px'
-        box.load=()=>mountBoard(box,board)
+        box.load=()=>mountPlayback(box,board)
         slot.replaceWith(box)
         lazy.observe(box)
       }
@@ -83,7 +83,7 @@ export function article(doc,data){
       section.classList.add('diagram',b.layout||'left')
       const board=el('div','board')
       board.style.maxWidth=(Number(b.width)||430)+'px'
-      board.load=()=>mountBoard(board,b)
+      board.load=()=>mountPlayback(board,b)
       section.append(board,rich(b.html));lazy.observe(board)
     }else section.append(rich(b.html))
     root.append(section)

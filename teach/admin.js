@@ -1,4 +1,4 @@
-import {app,el,article,link,rich,videoID} from './view.js?v=20261219import'
+import {app,el,article,link,rich,videoID} from './view.js?v=20261219legacy'
 import {mountBoard,legacy,readGame,emptyBoard} from './board.js?v=20261219import'
 
 const types={section:'區塊',text:'文字',heading:'標題',board:'互動棋盤',image:'圖片',table:'表格',line:'分隔線',fold:'摺疊內容',video:'影片'}
