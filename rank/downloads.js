@@ -310,10 +310,22 @@ function renderRow(row,group,i) {
     const description = group.site ? item.summary.replace(/<br\s*\/?>|<\/p>/gi,'\n').replace(/<[^>]*>/g,'').trim() : item.summary;
     const values = [group.title,item.name+(group.site && !item.visible ? '（隱藏）' : ''),
         group.site ? item.url : displayLink(item.url),item.version,description];
-    values.forEach(value=>{
+    values.forEach((value,column)=>{
         const cell = row.insertCell();
-        cell.textContent = value;
-        cell.title = value;
+        if (column === 2 && /^(?:https?:\/\/|\/(?!\/))/i.test(item.url)) {
+            const link = make(cell,'a',value,'resource-link');
+            link.href = item.url;
+            link.title = value;
+            link.target = '_blank';
+            link.rel = 'noopener noreferrer';
+            if (item.url.startsWith(folder) || item.url.startsWith('/download-file.php?id=')) {
+                link.download = '';
+                link.removeAttribute('target');
+            }
+        } else {
+            cell.textContent = value;
+            cell.title = value;
+        }
     });
     const category = row.cells[1];
     category.className = 'resource-category';

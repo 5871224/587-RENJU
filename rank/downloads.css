@@ -3,7 +3,8 @@
 #download-form .rank-inline-create-row .download-link { min-width:220px; margin-top:4px; }
 #download-form .rank-inline-create-row textarea { min-height:78px; }
 #download-form .rank-inline-create-row select + select { margin-top:5px; }
-#download-form tbody tr:not(.rank-inline-create-row) td:nth-child(4) { max-width:300px; overflow:hidden; text-overflow:ellipsis; }
+#download-form th:nth-child(4), #download-form tbody tr:not(.rank-inline-create-row) td:nth-child(4) { width:165px; }
+#download-form .resource-link { display:block; width:149px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; text-decoration:underline; text-underline-offset:2px; }
 #download-form .edit-field { display:grid; align-content:start; gap:5px; min-width:0; font-size:13px; font-weight:600; }
 #download-form .edit-field textarea { min-height:74px; font:inherit; font-weight:400; }
 #download-form .group-line { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:14px 0; }

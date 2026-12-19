@@ -49,7 +49,7 @@ try {
 <link rel="stylesheet" href="../renju.css?v=20261109buttons1">
 <link rel="stylesheet" href="admin.css?v=20261109buttons1">
 <link rel="stylesheet" href="table-tools.css?v=20261024a">
-<link rel="stylesheet" href="downloads.css?v=8">
+<link rel="stylesheet" href="downloads.css?v=9">
 </head><body>
 <div class="app">
 <?php $rankTopbarActive = 'site-resources'; require __DIR__.'/topbar.php'; ?>
@@ -84,5 +84,5 @@ try {
 <script src="table-tools.js?v=20261023e"></script>
 <script src="bottom-scroll.js?v=20261024a"></script>
 <script src="resource-drag.js?v=20261219b"></script>
-<script src="downloads.js?v=8"></script>
+<script src="downloads.js?v=9"></script>
 </body></html>
