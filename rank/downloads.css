@@ -4,7 +4,7 @@
 #download-form .rank-inline-create-row .download-link { min-width:220px; margin-top:4px; }
 #download-form .rank-inline-create-row textarea { margin-bottom:4px; }
 #download-form tbody tr:not(.rank-inline-create-row) td:nth-child(4) { max-width:300px; overflow:hidden; text-overflow:ellipsis; }
-#download-form tbody tr:not(.rank-inline-create-row) td:is(:nth-child(6),:nth-child(7)) { max-width:360px; overflow:hidden; text-overflow:ellipsis; }
+#download-form tbody tr:not(.rank-inline-create-row) td:nth-child(6) { max-width:360px; overflow:hidden; text-overflow:ellipsis; }
 #download-form .edit-field { display:grid; align-content:start; gap:5px; min-width:0; font-size:13px; font-weight:600; }
 #download-form .edit-field select { min-height:38px; border:1px solid #cbd5e1; border-radius:7px; background:white; padding:7px; }
 #download-form .edit-field textarea { min-height:74px; font:inherit; font-weight:400; }

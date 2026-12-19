@@ -17,7 +17,7 @@ function renderDownloads(page) {
         table.className = 'rank';
         if (!group.grid) {
             const head = table.createTHead().insertRow();
-            for (const title of ['名稱','版本','簡介','說明']) add(head,'th',title);
+            for (const title of ['名稱','版本','簡介']) add(head,'th',title);
         }
         const body = table.createTBody();
         let row;
@@ -34,7 +34,6 @@ function renderDownloads(page) {
                 summary.append(' ');
                 add(summary,'a',item.extra,item.extraUrl);
             }
-            add(row.insertCell(),item.noteUrl ? 'a' : 'span',item.note || (item.noteUrl ? '說明' : ''),item.noteUrl);
         });
         if (group.grid && row) while (row.cells.length < 4) row.insertCell();
     }

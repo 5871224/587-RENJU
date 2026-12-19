@@ -9,7 +9,7 @@ function downloadPage(array $input, bool $public = false): array
             throw new InvalidArgumentException('請填寫分類、名稱和下載網址。');
         }
         $s = trim($s);
-        if ($s !== '' && in_array($key, ['url','extraUrl','noteUrl'], true)) {
+        if ($s !== '' && in_array($key, ['url','extraUrl'], true)) {
             if (preg_match('~[\x00-\x20\x7f\\\\]~', $s) ||
                 !(preg_match('~^/(?!/)~', $s) ||
                   (preg_match('~^https?://~i', $s) && filter_var($s, FILTER_VALIDATE_URL)))) {
@@ -31,8 +31,12 @@ function downloadPage(array $input, bool $public = false): array
             if (!is_bool($row['visible'] ?? null)) throw new InvalidArgumentException('項目格式錯誤。');
             if ($public && !$row['visible']) continue;
             $item = ['visible'=>$row['visible']];
-            foreach (['name','url','version','summary','extra','extraUrl','note','noteUrl'] as $key) {
+            foreach (['name','url','version','summary','extra','extraUrl'] as $key) {
                 $item[$key] = $read($row, $key, $key === 'name' || $key === 'url');
+            }
+            // Preserve plain legacy instructions in the introduction, excluding link captions.
+            if (empty($row['noteUrl']) && isset($row['note']) && is_string($row['note'])) {
+                $item['summary'] = trim($item['summary']."\n".$row['note']);
             }
             if (($item['extra'] === '') !== ($item['extraUrl'] === '')) {
                 throw new InvalidArgumentException('附加連結請同時填寫文字與網址。');

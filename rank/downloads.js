@@ -237,9 +237,6 @@ function edit(group,index,row = null) {
     field(intro,item,'summary','介紹','textarea');
     const caption = field(intro,item,'extra','附加連結文字');
     downloadLink(intro,item,'extraUrl','附加網址',caption);
-    const note = grid();
-    field(note,item,'note','說明文字','textarea');
-    downloadLink(note,item,'noteUrl','說明網址');
     select(grid(),'顯示',['顯示','隱藏'],item.visible ? 0 : 1,i=>item.visible=i===0);
     const bar = grid();
     bar.className = 'actions-cell rank-inline-create-actions';
@@ -294,7 +291,7 @@ function renderRow(row,group,i) {
     const handle = row.insertCell();
     handle.className = 'resource-drag-cell';
     handle.append(document.getElementById('drag').content.cloneNode(true));
-    const values = [group.title,item.name,item.url,item.version,[item.summary,item.extra].filter(Boolean).join(' '),item.note || (item.noteUrl ? '說明' : ''),item.visible ? '顯示' : '隱藏'];
+    const values = [group.title,item.name,item.url,item.version,[item.summary,item.extra].filter(Boolean).join(' '),item.visible ? '顯示' : '隱藏'];
     values.forEach(value=>{
         const cell = row.insertCell();
         cell.textContent = value;
