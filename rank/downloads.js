@@ -7,7 +7,23 @@ const feedback = document.getElementById('status');
 const table = form.querySelector('table');
 const body = table.tBodies[0];
 const groups = state.page.groups;
-const endpoint = './?view=site-resources&tab=downloads';
+const endpoint = './?view=site-resources';
+const programs = groups.filter(g=>!g.site);
+const folder = '/program/0/';
+function displayLink(url) {
+    if (!url.startsWith(folder)) return url;
+    const name = url.slice(folder.length);
+    try { return decodeURIComponent(name); } catch { return name; }
+}
+function programUrl(value) {
+    const url = value.trim();
+    if (/^https?:\/\//i.test(url) || url.startsWith('/download-file.php?id=')) return url;
+    const filename = displayLink(url);
+    if (!filename || /[\/\\\x00-\x1f]/.test(filename) || /^\.+$/.test(filename)) {
+        throw new Error('請輸入檔名或完整網址。');
+    }
+    return folder+encodeURIComponent(filename);
+}
 let dirty = false;
 let timer;
 function message(text,error=false) {
@@ -51,7 +67,7 @@ function field(parent, obj, key, label, type = 'text', update = () => {}) {
     };
     return input;
 }
-function downloadLink(parent, obj, key, title, caption = null) {
+function downloadLink(parent, obj, key, title) {
     const box = make(parent,'div','','download-link');
     const input = field(box,obj,key,title);
     const picker = make(box,'input');
@@ -62,7 +78,7 @@ function downloadLink(parent, obj, key, title, caption = null) {
     choose.setAttribute('aria-label','上傳檔案（'+title+'）');
     const limit = Number(form.dataset.limit);
     choose.title = '上傳檔案 · 單檔上限 '+(limit/1048576)+' MB，其他格式請壓縮成 ZIP';
-    const info = make(box,'small');
+
     picker.onchange = async () => {
         const file = picker.files[0];
         picker.value = '';
@@ -99,13 +115,9 @@ function downloadLink(parent, obj, key, title, caption = null) {
                 id = result.id;
                 if (end === file.size) {
                     if (!result.url) throw new Error('Missing file URL');
-                    input.value = result.url;
+                    input.value = displayLink(result.url);
                     input.dispatchEvent(new Event('input'));
-                    if (caption && !caption.value.trim()) {
-                        caption.value = file.name;
-                        caption.dispatchEvent(new Event('input'));
-                    }
-                    info.textContent = file.name;
+
                     message('已填入下載網址，請按儲存');
                 }
             }
@@ -115,7 +127,7 @@ function downloadLink(parent, obj, key, title, caption = null) {
             form.inert = false;
         }
     };
-    input.addEventListener('input',()=>{ info.textContent = ''; });
+
 }
 function iconButton(parent, icon, title, click, disabled = false) {
     const action = button(parent,'',click,disabled);
@@ -129,7 +141,9 @@ function iconButton(parent, icon, title, click, disabled = false) {
 let rowEdit = null;
 function begin(activeRow = null) {
     table.dataset.editing = '1';
+    unmerge();
     document.getElementById('add-item').disabled = true;
+    document.getElementById('add-program').disabled = true;
     document.getElementById('settings').disabled = true;
     table.tHead.inert = true;
     for (const row of body.rows) row.inert = row !== activeRow;
@@ -151,6 +165,7 @@ function closeRow() {
     table.tHead.inert = false;
     for (const entry of body.rows) entry.inert = false;
     document.getElementById('add-item').disabled = false;
+    document.getElementById('add-program').disabled = !programs.length;
     document.getElementById('settings').disabled = false;
     if (index < 0) row.parentElement.remove();
     else {
@@ -159,6 +174,7 @@ function closeRow() {
         renderRow(row,group,index);
         row.querySelector('[aria-label="修改"]').focus({preventScroll:true});
     }
+    merge();
     window.dispatchEvent(new Event('rank-table-resize'));
 }
 function submission() {
@@ -168,11 +184,13 @@ function submission() {
         if (typeof item[key] === 'string') item[key] = item[key].trim();
     }
     const payload = structuredClone(state);
+    const saved = {...item};
+    if (!group.site) saved.url = programUrl(item.url);
     const source = payload.page.groups[groups.indexOf(group)].items;
-    if (index >= 0 && group === target) source[index] = item;
+    if (index >= 0 && group === target) source[index] = saved;
     else {
         if (index >= 0) source.splice(index,1);
-        payload.page.groups[groups.indexOf(target)].items.unshift(item);
+        payload.page.groups[groups.indexOf(target)].items.unshift(saved);
     }
     return payload;
 }
@@ -189,6 +207,8 @@ async function save() {
         dirty = false;
         if (rowEdit && rowEdit.index >= 0 && rowEdit.group === rowEdit.target) {
             state.revision = result.revision;
+            state.sitesStamp = result.sitesStamp;
+            if (!rowEdit.group.site) rowEdit.item.url = programUrl(rowEdit.item.url);
             rowEdit.group.items[rowEdit.index] = rowEdit.item;
             form.inert = false;
             closeRow();
@@ -221,25 +241,29 @@ function edit(group,index,row = null) {
         table.insertBefore(newBody,body);
         row = newBody.insertRow();
     }
-    const item = index < 0 ? {name:'',url:''} : {...group.items[index]};
+    const item = index < 0 ? {name:'',url:'',version:'',summary:'',position:0} : {...group.items[index]};
+    if (!group.site) item.url = displayLink(item.url);
+    else item.visible ??= true;
     rowEdit = {row,group,index,target:group,item};
     row.replaceChildren();
     row.classList.add('rank-inline-create-row');
     const grid = ()=>row.insertCell();
     make(grid(),'span',index < 0 ? '自動產生' : '—','rank-inline-auto');
-    select(grid(),'分類',groups.map(g=>g.title),groups.indexOf(group),i=>{
-        rowEdit.target = groups[i];
+    const categories = groups.filter(g=>!!g.site===!!group.site);
+    const category = grid();
+    select(category,'分類',categories.map(g=>g.title),categories.indexOf(group),i=>{
+        rowEdit.target = categories[i];
     });
+    if (group.site) select(category,'網站顯示',['顯示','隱藏'],item.visible ? 0 : 1,i=>item.visible=i===0);
     const name = field(grid(),item,'name','名稱');
-    downloadLink(grid(),item,'url','下載網址');
-    field(grid(),item,'version','版本');
-    const intro = grid();
-    field(intro,item,'summary','介紹','textarea');
-    const caption = field(intro,item,'extra','附加連結文字');
-    downloadLink(intro,item,'extraUrl','附加網址',caption);
+    if (group.site) field(grid(),item,'url','連結網址');
+    else downloadLink(grid(),item,'url','檔名或網址');
+    field(grid(),item,'version',group.site ? '語言' : '版本');
+    field(grid(),item,'summary','介紹','textarea');
     const bar = grid();
     bar.className = 'actions-cell rank-inline-create-actions';
     finishButtons(bar);
+    merge();
     name.focus({preventScroll:true});
     row.scrollIntoView({block:'nearest',inline:'nearest'});
     window.dispatchEvent(new Event('rank-table-resize'));
@@ -248,21 +272,14 @@ function settings() {
     begin();
     fields.replaceChildren();
     const panel = make(fields,'div','','edit-panel');
-    make(panel,'h3','分類及頁面說明');
+    make(panel,'h3','下載頁設定');
     field(panel,state.page,'intro','頁首說明','textarea');
     groups.forEach((group,i)=>{
+        if (group.site) return;
         const line = make(panel,'div','','group-line');
         field(line,group,'title','分類名稱');
         field(line,group,'intro','分類說明','textarea');
         field(line,group,'grid','前台四欄排列','checkbox');
-        function move(to) {
-            groups.splice(i,1);
-            groups.splice(to,0,group);
-            change();
-            settings();
-        }
-        iconButton(line,'up','上移分類',()=>move(i-1),i===0);
-        iconButton(line,'down','下移分類',()=>move(i+1),i===groups.length-1);
         iconButton(line,'trash','刪除分類',()=>{
             if (!confirm('確定刪除這個分類及其 '+group.items.length+' 筆下載？')) return;
             groups.splice(i,1);
@@ -280,40 +297,96 @@ function settings() {
     finishButtons(actions);
 }
 document.getElementById('settings').onclick = settings;
-document.getElementById('add-item').onclick = ()=>edit(groups[0],-1);
-document.getElementById('add-item').disabled = !groups.length;
+document.getElementById('add-item').onclick = ()=>edit(groups.find(g=>g.site),-1);
+document.getElementById('add-program').onclick = ()=>edit(programs[0],-1);
+document.getElementById('add-program').disabled = !programs.length;
 function renderRow(row,group,i) {
     const item = group.items[i];
-    row.dataset.resourceId = i;
+    row.dataset.resourceId = groups.indexOf(group)+':'+i;
     row.dataset.resourceCategory = groups.indexOf(group);
     const handle = row.insertCell();
     handle.className = 'resource-drag-cell';
     handle.append(document.getElementById('drag').content.cloneNode(true));
-    const values = [group.title,item.name,item.url,item.version,[item.summary,item.extra].filter(Boolean).join(' ')];
+    const description = group.site ? item.summary.replace(/<br\s*\/?>|<\/p>/gi,'\n').replace(/<[^>]*>/g,'').trim() : item.summary;
+    const values = [group.title,item.name+(group.site && !item.visible ? '（隱藏）' : ''),
+        group.site ? item.url : displayLink(item.url),item.version,description];
     values.forEach(value=>{
         const cell = row.insertCell();
         cell.textContent = value;
         cell.title = value;
     });
+    const category = row.cells[1];
+    category.className = 'resource-category';
+    const label = make(category,'div','','category-label');
+    label.append(document.getElementById('drag').content.cloneNode(true));
+    label.append(category.firstChild);
+    const grip = label.querySelector('button');
+    grip.dataset.groupHandle = '1';
+    grip.title = '拖曳整個分類';
+    grip.setAttribute('aria-label','拖曳分類 '+group.title);
     const actions = row.insertCell();
     actions.className = 'actions-cell';
     iconButton(actions,'edit','修改',()=>edit(group,i,row));
     iconButton(actions,'trash','刪除',async()=>{
         if (!confirm('確定要刪除「'+item.name+'」嗎？')) return;
+        if (group.site) state.deleteSite = item.id;
         group.items.splice(i,1);
         try { await save(); }
-        catch(e) { group.items.splice(i,0,item);message(e.message,true); }
+        catch(e) { delete state.deleteSite;group.items.splice(i,0,item);message(e.message,true); }
     });
 }
+function unmerge() {
+    for (const row of body.rows) {
+        row.cells[1].rowSpan = 1;
+        row.cells[1].hidden = false;
+    }
+}
+function merge() {
+    unmerge();
+    let first;
+    for (const row of body.rows) {
+        if (row.hidden) continue;
+        if (row.classList.contains('rank-inline-create-row')) { first=null; continue; }
+        if (first && first.dataset.resourceCategory === row.dataset.resourceCategory) {
+            row.cells[1].hidden = true;
+            first.cells[1].rowSpan++;
+        } else first = row;
+    }
+}
 groups.forEach(group=>group.items.forEach((_,i)=>renderRow(body.insertRow(),group,i)));
-window.saveDownloadOrder = async (category,ids)=>{
-    const group = groups[Number(category)];
-    if (table.dataset.editing || ids.length!==group.items.length || new Set(ids).size!==ids.length) throw new Error('請重新載入後再排序');
-    const order = ids.map(id=>group.items[Number(id)]);
-    if (order.some(item=>!item)) throw new Error('排序資料不完整');
-    group.items = order;
-    await save();
-};
+const rows = Array.from(body.rows);
+window.RankTableTools.enhance(table,{onChange(visible,sort) {
+    const shown = new Set(visible);
+    for (const row of rows) row.hidden = !shown.has(row);
+    const buckets = new Map();
+    for (const row of visible) {
+        const key = Number(row.dataset.resourceCategory);
+        if (!buckets.has(key)) buckets.set(key,[]);
+        buckets.get(key).push(row);
+    }
+    const keys = Array.from(buckets.keys());
+    if (sort.column !== 1) keys.sort((a,b)=>a-b);
+    for (const key of keys) body.append(...buckets.get(key));
+    merge();
+    window.dispatchEvent(new Event('rank-table-resize'));
+}});
+window.bindResourceDrag(table,async (source,target,whole,after)=>{
+    if (table.dataset.editing) return;
+    const from = Number(source.dataset.resourceCategory);
+    const to = Number(target.dataset.resourceCategory);
+    const list = whole ? groups : groups[from].items;
+    const a = whole ? from : Number(source.dataset.resourceId.split(':')[1]);
+    const b = whole ? to : Number(target.dataset.resourceId.split(':')[1]);
+    if (a===b || (!whole && from!==to)) return;
+    const item = list.splice(a,1)[0];
+    list.splice(b + Number(after) - Number(a<b),0,item);
+    try { await save(); }
+    catch (e) {
+        list.splice(list.indexOf(item),1);
+        list.splice(a,0,item);
+        message(e.message,true);
+    }
+});
 document.getElementById('empty').hidden = !!body.rows.length;
 if (new URLSearchParams(location.search).has('saved')) {
     history.replaceState(null,'',endpoint);

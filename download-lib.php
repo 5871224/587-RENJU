@@ -19,6 +19,9 @@ function downloadPage(array $input, bool $public = false): array
         return $s;
     };
     $page = ['intro'=>$read($input,'intro'), 'footer'=>$read($input,'footer'), 'groups'=>[]];
+    if (!$public && isset($input['siteSlots'])) {
+        $page['siteSlots'] = array_map('intval', array_intersect_key($input['siteSlots'], ['learning'=>1,'playing'=>1]));
+    }
     if (!is_array($input['groups'] ?? null)) throw new InvalidArgumentException('缺少分類資料。');
     foreach ($input['groups'] as $group) {
         if (!is_array($group['items'] ?? null) || !is_bool($group['grid'] ?? null)) {

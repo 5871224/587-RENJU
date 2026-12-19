@@ -1,140 +1,77 @@
-(function () {
-    'use strict';
-    const table = document.querySelector('table.resource-draggable');
-    if (!table || !table.tBodies.length) return;
-    const tbody = table.tBodies[0];
-    const view = table.dataset.reorderView === 'site-rules' ? 'site-rules' : 'site-resources';
-    const action = view === 'site-rules' ? 'reorder_rules' : 'reorder_resources';
-    let armed = null;
-    let dragging = null;
-    let saving = false;
-
-    function rowOf(target) {
-        const row = target && target.closest ? target.closest('tr[data-resource-id]') : null;
-        return row && tbody.contains(row) ? row : null;
+'use strict';
+window.bindResourceDrag = function(table,move) {
+    const body = table.tBodies[0];
+    const key = row=>row.dataset.resourceCategory;
+    const visible = ()=>Array.from(body.rows).filter(row=>!row.hidden);
+    let drag,frame;
+    function reset() {
+        cancelAnimationFrame(frame);
+        if (!drag) return;
+        drag.mark?.classList.remove('resource-drop-before','resource-drop-after');
+        drag.rows.forEach(row=>row.classList.remove('resource-dragging'));
+        drag = null;
     }
-
-    function clearDropMarkers() {
-        tbody.querySelectorAll('.resource-drop-before,.resource-drop-after').forEach(function (row) {
-            row.classList.remove('resource-drop-before', 'resource-drop-after');
+    function locate() {
+        if (!drag) return;
+        const {source,whole,y} = drag;
+        const top = table.tHead.getBoundingClientRect().height + (document.querySelector('.topbar')?.offsetHeight || 0);
+        if (y < top+35) window.scrollBy(0,-12);
+        else if (y > innerHeight-50) window.scrollBy(0,12);
+        const rows = visible();
+        const hit = Math.min(innerHeight-1,Math.max(top+1,y));
+        const target = rows.find(row=>{
+            const rect = row.getBoundingClientRect();
+            return hit>=rect.top && hit<rect.bottom;
         });
+        drag.mark?.classList.remove('resource-drop-before','resource-drop-after');
+        drag.target = null;
+        if (target && target!==source && (whole ? key(target)!==key(source) : key(target)===key(source))) {
+            const region = whole ? rows.filter(row=>key(row)===key(target)) : [target];
+            const first = region[0], last = region[region.length-1];
+            const after = hit > (first.getBoundingClientRect().top+last.getBoundingClientRect().bottom)/2;
+            drag.target = target;
+            drag.after = after;
+            drag.mark = after ? last : first;
+            drag.mark.classList.add(after ? 'resource-drop-after' : 'resource-drop-before');
+        }
+        frame = requestAnimationFrame(locate);
     }
-
-    function resetDrag() {
-        clearDropMarkers();
-        tbody.querySelectorAll('tr[draggable]').forEach(function (row) {
-            row.draggable = false;
-            row.classList.remove('resource-dragging');
-        });
-        armed = null;
-        dragging = null;
-    }
-
-    async function saveOrder(category) {
-        if (saving) return;
-        const ids = Array.from(tbody.querySelectorAll('tr[data-resource-id]'))
-            .filter(function (row) { return row.dataset.resourceCategory === category; })
-            .map(function (row) { return row.dataset.resourceId; });
-        if (!ids.length) return;
-        saving = true;
-        table.classList.add('resource-saving');
-        try {
-            if (table.dataset.reorderView === 'downloads') {
-                await window.saveDownloadOrder(category, ids);
-                return;
-            }
-            const data = new FormData();
-            data.append('view', view);
-            data.append('action', action);
-            data.append('csrf', table.dataset.resourceCsrf || '');
-            data.append('category', category);
-            ids.forEach(function (id) { data.append('ids[]', id); });
-            const response = await fetch(window.location.pathname + '?view=' + encodeURIComponent(view), {
-                method: 'POST',
-                credentials: 'same-origin',
-                headers: { 'Accept': 'application/json' },
-                body: data
-            });
-            const result = await response.json();
-            if (!response.ok || !result.ok) {
-                throw new Error(result.error || '排序儲存失敗。');
-            }
-            // A previously selected header sort must not conceal the stored manual order.
-            try { sessionStorage.removeItem('renju-rank:' + view + ':::sort'); } catch (ignore) {}
-            window.location.assign('./?view=' + encodeURIComponent(view) + '&p=' + encodeURIComponent(new URLSearchParams(window.location.search).get('p') || '1') + '&reordered=1');
-        } catch (error) {
-            alert(error.message || '排序儲存失敗，請重新整理後再試。');
-            window.location.reload(); // put the row back in its last saved position
-        }
-    }
-
-    tbody.addEventListener('pointerdown', function (event) {
-        if (table.dataset.editing || saving || event.button !== 0 || !event.target.closest('.resource-drag-handle')) return;
-        const row = rowOf(event.target);
-        if (!row) return;
-        armed = row;
-        row.draggable = true;
+    body.addEventListener('pointerdown',event=>{
+        const grip = event.target.closest('.resource-drag-handle');
+        if (!grip || event.button!==0 || table.dataset.editing || drag) return;
+        const source = grip.closest('tr');
+        const whole = !!grip.dataset.groupHandle;
+        const rows = whole ? visible().filter(row=>key(row)===key(source)) : [source];
+        grip.setPointerCapture(event.pointerId);
+        drag = {source,whole,rows,y:event.clientY,id:event.pointerId};
+        rows.forEach(row=>row.classList.add('resource-dragging'));
+        frame = requestAnimationFrame(locate);
     });
-
-    tbody.addEventListener('dragstart', function (event) {
-        const row = rowOf(event.target);
-        if (!row || row !== armed || saving) {
-            event.preventDefault();
-            return;
-        }
-        dragging = row;
-        dragging.classList.add('resource-dragging');
-        event.dataTransfer.effectAllowed = 'move';
-        event.dataTransfer.setData('text/plain', row.dataset.resourceId);
+    body.addEventListener('pointermove',event=>{
+        if (drag && drag.id===event.pointerId) drag.y = event.clientY;
     });
-
-    tbody.addEventListener('dragover', function (event) {
-        const target = rowOf(event.target);
-        if (!dragging || !target || dragging === target ||
-            target.dataset.resourceCategory !== dragging.dataset.resourceCategory) return;
+    body.addEventListener('pointerup',event=>{
+        if (!drag || drag.id!==event.pointerId) return;
+        cancelAnimationFrame(frame);
+        drag.y = event.clientY;
+        locate();
+        const {source,target,whole,after} = drag;
+        reset();
+        if (target) move(source,target,whole,after);
+    });
+    body.addEventListener('lostpointercapture',reset);
+    body.addEventListener('pointercancel',reset);
+    window.addEventListener('blur',reset);
+    document.addEventListener('keydown',event=>{if(event.key==='Escape') reset();});
+    body.addEventListener('keydown',event=>{
+        const grip = event.target.closest('.resource-drag-handle');
+        if (!grip || table.dataset.editing || !['ArrowUp','ArrowDown'].includes(event.key)) return;
         event.preventDefault();
-        event.dataTransfer.dropEffect = 'move';
-        clearDropMarkers();
-        const below = event.clientY >= target.getBoundingClientRect().top + target.offsetHeight / 2;
-        target.classList.add(below ? 'resource-drop-after' : 'resource-drop-before');
+        const whole = !!grip.dataset.groupHandle;
+        const row = grip.closest('tr');
+        const list = visible().filter(r=>whole ? !r.cells[1].hidden : key(r)===key(row));
+        const after = event.key==='ArrowDown';
+        const target = list[list.indexOf(row)+(after?1:-1)];
+        if (target) move(row,target,whole,after);
     });
-
-    tbody.addEventListener('drop', function (event) {
-        const target = rowOf(event.target);
-        if (!dragging || !target || target === dragging ||
-            target.dataset.resourceCategory !== dragging.dataset.resourceCategory) {
-            resetDrag();
-            return;
-        }
-        event.preventDefault();
-        const category = dragging.dataset.resourceCategory;
-        const after = target.classList.contains('resource-drop-after');
-        const source = dragging;
-        if (after) tbody.insertBefore(source, target.nextSibling);
-        else tbody.insertBefore(source, target);
-        resetDrag();
-        saveOrder(category);
-    });
-
-    tbody.addEventListener('dragend', resetDrag);
-    document.addEventListener('pointerup', function () {
-        if (!dragging && armed) resetDrag();
-    });
-
-    // Keyboard alternative for the same first-column handle.
-    tbody.addEventListener('keydown', function (event) {
-        if (table.dataset.editing || saving || !['ArrowUp', 'ArrowDown'].includes(event.key)) return;
-        if (!event.target.matches('.resource-drag-handle')) return;
-        const row = rowOf(event.target);
-        if (!row) return;
-        let sibling = event.key === 'ArrowUp' ? row.previousElementSibling : row.nextElementSibling;
-        while (sibling && !sibling.matches('tr[data-resource-id]')) {
-            sibling = event.key === 'ArrowUp' ? sibling.previousElementSibling : sibling.nextElementSibling;
-        }
-        if (!sibling || sibling.dataset.resourceCategory !== row.dataset.resourceCategory) return;
-        event.preventDefault();
-        if (event.key === 'ArrowUp') tbody.insertBefore(row, sibling);
-        else tbody.insertBefore(sibling, row);
-        saveOrder(row.dataset.resourceCategory);
-    });
-})();
+};

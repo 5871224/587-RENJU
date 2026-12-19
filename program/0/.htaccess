@@ -1,0 +1,12 @@
+Options -Indexes -ExecCGI
+<FilesMatch "(?i)\.(zip|rar|7z|gz|tar|apk|exe|msi|dmg|lib|5db|db|sgf|ren|rnj|pos|txt|csv|json|pdf|docx?|xlsx?|xlsm|pptx?|png|jpe?g|webp)$">
+    SetHandler default-handler
+    ForceType application/octet-stream
+    <IfModule mod_headers.c>
+        Header set Content-Disposition "attachment"
+        Header set X-Content-Type-Options "nosniff"
+    </IfModule>
+</FilesMatch>
+<FilesMatch "(?i)(^\.|\.(php[0-9]*|phtml|phar|cgi|pl|part)$)">
+    Require all denied
+</FilesMatch>
