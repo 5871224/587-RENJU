@@ -19,11 +19,32 @@ function teachCheck($ok,string $message='資料格式錯誤'): void {
     if (!$ok) throw new DomainException($message);
 }
 function teachList(PDO $db,bool $admin): array {
-    $items=$admin ? rows($db,'SELECT a.id,a.title,a.category,a.ver,a.visible,r.category liveCategory,
-        (SELECT COALESCE(SUM(CASE WHEN JSON_UNQUOTE(JSON_EXTRACT(b.payload,\'$.type\'))=\'board\' THEN 1 ELSE COALESCE(JSON_LENGTH(JSON_EXTRACT(b.payload,\'$.boards\')),0) END),0) FROM teach_block b WHERE b.article=a.id) boards
-        FROM teach_article a LEFT JOIN teach_revision r ON a.live=r.id WHERE a.removed=0 ORDER BY a.pos,a.id')
-        : rows($db,'SELECT a.id,COALESCE(NULLIF(IF(a.live IS NULL,a.title,r.title),\'\'),\'未命名教學\') title,IF(a.live IS NULL,a.category,r.category) category FROM teach_article a LEFT JOIN teach_revision r ON a.live=r.id
+    if ($admin) {
+        $items=rows($db,'SELECT a.id,a.title,a.category,a.ver,a.visible,r.category liveCategory
+            FROM teach_article a LEFT JOIN teach_revision r ON a.live=r.id WHERE a.removed=0 ORDER BY a.pos,a.id');
+        // A move tree can exceed the database JSON functions' nesting limit even
+        // when valid for the teaching editor. Count with the same decoder as article reads.
+        $counts=[];
+        $blocks=tq($db,'SELECT b.article,b.payload FROM teach_block b INNER JOIN teach_article a ON a.id=b.article WHERE a.removed=0');
+        while($row=$blocks->fetch(PDO::FETCH_ASSOC)){
+            try {
+                $block=unpackTeach($row['payload']);
+                $embedded=$block['boards']??[];
+                $n=($block['type']??'')==='board'?1:(is_array($embedded)?count($embedded):0);
+                $article=(int)$row['article'];
+                $counts[$article]=($counts[$article]??0)+$n;
+            } catch(JsonException $e) {
+                // An unreadable individual block must not prevent access to the rest of the list.
+                error_log('teach list: unreadable block for article '.(int)$row['article'].' ('.$e->getCode().')');
+            }
+        }
+        $blocks->closeCursor();
+        foreach($items as &$item) $item['boards']=$counts[(int)$item['id']]??0;
+        unset($item);
+    } else {
+        $items=rows($db,'SELECT a.id,COALESCE(NULLIF(IF(a.live IS NULL,a.title,r.title),\'\'),\'未命名教學\') title,IF(a.live IS NULL,a.category,r.category) category FROM teach_article a LEFT JOIN teach_revision r ON a.live=r.id
             WHERE a.visible=1 AND a.removed=0 ORDER BY a.pos,a.id');
+    }
     $cats=rows($db,'SELECT id,name FROM teach_category WHERE pos>=0 ORDER BY pos,id');
     if (!$admin) {
         $cats=array_values(array_filter($cats,fn($v)=>in_array($v['id'],array_column($items,'category'))));
