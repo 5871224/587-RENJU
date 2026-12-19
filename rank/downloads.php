@@ -57,7 +57,7 @@ try {
 <link rel="stylesheet" href="../renju.css?v=20261109buttons1">
 <link rel="stylesheet" href="admin.css?v=20261219resource">
 <link rel="stylesheet" href="table-tools.css?v=20261024a">
-<link rel="stylesheet" href="downloads.css?v=12">
+<link rel="stylesheet" href="downloads.css?v=13">
 </head><body>
 <div class="app">
 <?php $rankTopbarActive = 'site-resources'; require __DIR__.'/topbar.php'; ?>
@@ -87,7 +87,7 @@ try {
 <template id="trash"><?= rankActionIcon('delete') ?></template>
 <script id="initial" type="application/json"><?= json_encode($document,JSON_HEX_TAG|JSON_THROW_ON_ERROR) ?></script>
 <script src="table-tools.js?v=20261219scroll"></script>
-<script src="bottom-scroll.js?v=20261024a"></script>
+<script src="bottom-scroll.js?v=20261219pinned"></script>
 <script src="resource-drag.js?v=20261219d"></script>
 <script src="admin-scroll.js?v=1"></script>
 <script src="downloads.js?v=14"></script>

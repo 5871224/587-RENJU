@@ -84,6 +84,9 @@
     document.documentElement.style.setProperty('--rank-sticky-top', navHeight + 'px');
     discover();
     const target = pick();
+    for (const item of items) {
+      if (widthOf(item) <= item.wrapper.clientWidth + 2) setOffset(item, 0);
+    }
     if (!target) {
       active = null;
       if (bar) bar.hidden = true;

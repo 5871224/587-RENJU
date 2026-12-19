@@ -89,6 +89,7 @@ async function list(position){
   render()
   app.replaceChildren(panel)
   window.RankAdminScroll.restore(position)
+  window.dispatchEvent(new Event('rank-table-resize'))
 }
 async function changeList(op,params){
   panel.inert=true
@@ -391,6 +392,7 @@ function openDoc(value){
     btn('新增區塊',()=>adapter.add(),'primary'),status)
   app.replaceChildren(top,paper)
   paint()
+  window.dispatchEvent(new Event('rank-table-resize'))
 }
 async function importBlocks(append){
   const {items}=await api('list'),d=popup('從其他教學匯入')

@@ -22,3 +22,14 @@
 #download-form .category-edit { display:grid; grid-template-columns:1fr 1fr; gap:5px; }
 #download-form .category-edit input { grid-column:1/-1; width:100%; min-width:0; padding:7px; font:inherit; border:1px solid #b8c9d9; border-radius:6px; }
 #download-form .category-edit .btn { min-height:32px; padding:4px 8px; font-size:13px; }
+
+/* Reserve a real trailing cell for the shared fixed-action column. */
+#download-form table.data :is(th,td):last-child {
+    box-sizing:border-box;
+    width:90px;
+    min-width:90px;
+    max-width:90px;
+    text-align:center;
+    white-space:nowrap;
+}
+#download-form td.actions-cell { display:table-cell; }

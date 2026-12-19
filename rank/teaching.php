@@ -38,6 +38,7 @@ preg_match_all('~href="(/Sched/assets/[a-zA-Z0-9_.-]+\.css)"~',$entry,$styles);
 @import url("<?= $sheet ?>") layer(tools);
 <?php endforeach; ?>
 @import url("admin.css") layer(rank);
+@import url("table-tools.css?v=20261024a") layer(rank);
 @layer rank { .renju-article a { all:revert-layer } }
 /* Keep the shared toolbar and rank controls, with site typography in the document. */
 @layer tools {
@@ -47,11 +48,12 @@ preg_match_all('~href="(/Sched/assets/[a-zA-Z0-9_.-]+\.css)"~',$entry,$styles);
   }
 }
 </style>
-<link rel="stylesheet" href="/teach/lesson.css?v=20261219g">
+<link rel="stylesheet" href="/teach/lesson.css?v=20261219pinned">
 </head><body>
 <?php require __DIR__.'/topbar.php'; ?>
 <main id="lesson" data-lesson-editor="<?= $module[1]??'' ?>" data-token="<?= $_SESSION['teach_token'] ?>">正在載入教學管理…</main>
 <script src="resource-drag.js?v=20261219d"></script>
+<script src="bottom-scroll.js?v=20261219pinned"></script>
 <script src="admin-scroll.js?v=1"></script>
-<script type="module" src="/teach/admin.js?v=20261219scroll"></script>
+<script type="module" src="/teach/admin.js?v=20261219pinned"></script>
 </body></html>
