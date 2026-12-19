@@ -5,29 +5,39 @@ const DOWNLOAD_PART = 262144;
 const DOWNLOAD_LIMIT = 100 * 1024 * 1024;
 const DOWNLOAD_TYPES = ['zip','rar','7z','gz','tar','apk','exe','msi','dmg','lib','5db','db','sgf','ren','rnj','pos','txt','csv','json','pdf','doc','docx','xls','xlsx','xlsm','ppt','pptx','png','jpg','jpeg','webp'];
 
-function ensureDownloadStorage(PDO $db): void
+function downloadStagingDir(): string
 {
-    $db->exec('CREATE TABLE IF NOT EXISTS SITE_DOWNLOAD_FILE (
-        id CHAR(32) CHARACTER SET ascii PRIMARY KEY,
-        filename VARCHAR(255) NOT NULL,
-        total_size INT UNSIGNED NOT NULL,
-        received INT UNSIGNED NOT NULL DEFAULT 0,
-        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-        INDEX (updated_at)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
-    $db->exec('CREATE TABLE IF NOT EXISTS SITE_DOWNLOAD_PART (
-        file_id CHAR(32) CHARACTER SET ascii NOT NULL,
-        byte_offset INT UNSIGNED NOT NULL,
-        payload MEDIUMBLOB NOT NULL,
-        PRIMARY KEY(file_id,byte_offset),
-        FOREIGN KEY(file_id) REFERENCES SITE_DOWNLOAD_FILE(id) ON DELETE CASCADE
-    ) ENGINE=InnoDB');
+    // Local to this PHP host, outside the public document tree.
+    $dir = rtrim(sys_get_temp_dir(), DIRECTORY_SEPARATOR).'/renju-upload-'.substr(hash('sha256', __DIR__),0,20);
+    if ((!is_dir($dir) && !@mkdir($dir,0700) && !is_dir($dir)) || is_link($dir) || !is_writable($dir)) {
+        throw new InvalidArgumentException('暫存目錄無法寫入，請檢查網站程式權限。');
+    }
+    return $dir.'/';
 }
 
-function uploadDownloadPart(PDO $db, array $data, array $file): array
+function downloadFileName(string $name): string
 {
-    if (($file['error'] ?? null) !== UPLOAD_ERR_OK || !is_uploaded_file($file['tmp_name'])) {
-        if (in_array($file['error'] ?? null, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)) {
+    $ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
+    if ($name === '' || strlen($name)>255 || !preg_match('//u',$name)
+        || preg_match('~[\x00-\x1f\x7f/\\\\]~',$name) || !in_array($ext, DOWNLOAD_TYPES, true)) {
+        throw new InvalidArgumentException('檔名過長或格式不支援。支援的格式可直接上傳，不用壓縮。');
+    }
+    $stem = trim(preg_replace('/[^\pL\pN _().-]+/u','_',pathinfo($name,PATHINFO_FILENAME)),'. ');
+    // Keep executable-looking intermediate extensions out of public download names.
+    $stem = preg_replace('/\.(?:php\d*|phtml|phar|cgi|pl|shtml|htaccess)(?=\.|$)/i','_',$stem);
+    if (strlen($stem)>210) {
+        $stem = substr($stem,0,210);
+        while (!preg_match('//u',$stem)) $stem = substr($stem,0,-1);
+    }
+    return ($stem ?: 'download').'.'.$ext;
+}
+
+/** PHP sessions serialize requests belonging to the same admin browser. */
+function uploadDownloadPart(array $data, array $file, array &$session): array
+{
+    $error = $file['error'] ?? null;
+    if ($error !== UPLOAD_ERR_OK || !is_uploaded_file($file['tmp_name'])) {
+        if (in_array($error, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)) {
             throw new InvalidArgumentException('分段超過伺服器上傳上限。');
         }
         throw new InvalidArgumentException('未收到完整檔案分段，請重新選檔上傳。');
@@ -35,105 +45,95 @@ function uploadDownloadPart(PDO $db, array $data, array $file): array
     $offset = filter_var($data['offset'] ?? null, FILTER_VALIDATE_INT);
     $size = filter_var($data['size'] ?? null, FILTER_VALIDATE_INT);
     $id = $data['id'] ?? '';
-    if (!$size || $size < 1 || $size > DOWNLOAD_LIMIT || $offset === false || $offset < 0 ||
-        $offset >= $size || $offset % DOWNLOAD_PART !== 0 ||
-        $file['size'] !== min(DOWNLOAD_PART, $size - $offset)) {
+    if (!$size || $size<1 || $size>DOWNLOAD_LIMIT || $offset===false || $offset<0 || $offset>=$size
+        || $offset%DOWNLOAD_PART!==0 || $file['size']!==min(DOWNLOAD_PART,$size-$offset)) {
         throw new InvalidArgumentException('檔案大小或分段錯誤，請重新上傳。');
     }
-    if ($offset === 0) {
-        $name = trim((string)($data['name'] ?? ''));
-        if ($name === '' || strlen($name) > 255 || preg_match('~[\x00-\x1f\x7f/\\\\]~', $name) ||
-            !in_array(strtolower(pathinfo($name, PATHINFO_EXTENSION)), DOWNLOAD_TYPES, true)) {
-            throw new InvalidArgumentException('檔名過長或格式不支援，請縮短檔名或壓縮成 ZIP。');
-        }
-        ensureDownloadStorage($db);
-        $db->exec('DELETE FROM SITE_DOWNLOAD_FILE WHERE received < total_size AND updated_at < NOW() - INTERVAL 1 DAY LIMIT 10');
-        $id = bin2hex(random_bytes(16));
-    } elseif (!is_string($id) || !preg_match('/^[a-f0-9]{32}$/D', $id)) {
-        throw new InvalidArgumentException('上傳識別碼錯誤。');
+    $dir = __DIR__.'/program/0/';
+    if (!is_file($dir.'.htaccess') || !is_writable($dir)) {
+        throw new InvalidArgumentException('下載資料夾無法寫入，請檢查網站程式權限。');
     }
-    $bytes = file_get_contents($file['tmp_name']);
-    if ($bytes === false || strlen($bytes) !== $file['size']) throw new RuntimeException('Incomplete read');
-    $next = $offset + strlen($bytes);
-    $url = $filename = null;
-    $db->beginTransaction();
+    $stage = downloadStagingDir();
+    if ($offset===0) {
+        $fileName = downloadFileName(trim((string)($data['name'] ?? '')));
+        $previous = $session['download_upload']['id'] ?? '';
+        if (preg_match('/^[a-f0-9]{32}$/D',$previous)) @unlink($stage.$previous.'.part');
+        foreach (new DirectoryIterator($stage) as $entry) {
+            if (!$entry->isLink() && preg_match('/^[a-f0-9]{32}\.part$/D',$entry->getFilename())
+                && $entry->getMTime()<time()-86400) @unlink($entry->getPathname());
+        }
+        $id = bin2hex(random_bytes(16));
+        $session['download_upload'] = ['id'=>$id,'filename'=>$fileName,'size'=>$size,'received'=>0];
+    }
+    $upload = $session['download_upload'] ?? [];
+    if (!is_string($id) || !preg_match('/^[a-f0-9]{32}$/D',$id)
+        || ($upload['id'] ?? null)!==$id || ($upload['size'] ?? null)!==$size
+        || ($upload['received'] ?? null)!==$offset) {
+        throw new InvalidArgumentException('上傳已逾時或分段順序已變更，請重新選擇檔案。');
+    }
+    $temp = $stage.$id.'.part';
     try {
-        if (!$offset) {
-            $db->prepare('INSERT INTO SITE_DOWNLOAD_FILE(id,filename,total_size) VALUES (?,?,?)')->execute([$id,$name,$size]);
-        }
-        $update = $db->prepare('UPDATE SITE_DOWNLOAD_FILE SET received=? WHERE id=? AND received=? AND total_size=?');
-        $update->execute([$next,$id,$offset,$size]);
-        if ($update->rowCount() !== 1) throw new InvalidArgumentException('檔案分段順序錯誤，請重新上傳。');
-        $db->prepare('INSERT INTO SITE_DOWNLOAD_PART(file_id,byte_offset,payload) VALUES (?,?,UNHEX(?))')
-            ->execute([$id,$offset,bin2hex($bytes)]);
-        if ($next === $size) {
-            $filename = downloadStoredName($db,$id);
-            $url = publishDownload($db,$id,$size,$filename);
-            if ($url !== null) {
-                $db->prepare('DELETE FROM SITE_DOWNLOAD_FILE WHERE id=?')->execute([$id]);
-            } else {
-                // The existing attachment endpoint serves completed DB uploads on read-only hosts.
-                $url = '/download-file.php?id='.$id.'&file='.rawurlencode($filename);
+        $out = @fopen($temp,$offset===0?'xb':'r+b');
+        if ($out===false) throw new RuntimeException('Cannot open upload staging file');
+        $part = null;
+        try {
+            if (fstat($out)['size']!==$offset || fseek($out,$offset)!==0) throw new RuntimeException('Unexpected staging offset');
+            $part = @fopen($file['tmp_name'],'rb');
+            if ($part===false || stream_copy_to_stream($part,$out)!==$file['size'] || !fflush($out)) {
+                throw new RuntimeException('Cannot write complete upload part');
             }
+        } finally {
+            if (is_resource($part)) fclose($part);
+            fclose($out);
         }
-        $db->commit();
+        $next = $offset + $file['size'];
+        if ($next<$size) {
+            $session['download_upload']['received'] = $next;
+            return ['id'=>$id,'received'=>$next,'url'=>null,'filename'=>null];
+        }
+        $name = publishDownload($temp,$dir,$id,$upload['filename'],$size);
+        @unlink($temp);
+        unset($session['download_upload']);
+        return ['id'=>$id,'received'=>$next,'url'=>'/program/0/'.rawurlencode($name),'filename'=>$name];
     } catch (Throwable $e) {
-        if ($db->inTransaction()) $db->rollBack();
+        @unlink($temp);
+        unset($session['download_upload']);
         throw $e;
     }
-    return ['id'=>$id, 'received'=>$next, 'url'=>$url, 'filename'=>$filename];
 }
 
-function downloadStoredName(PDO $db, string $id): string
+/** Publish a complete static attachment without ever overwriting an existing file. */
+function publishDownload(string $source,string $dir,string $id,string $name,int $size): string
 {
-    $lookup = $db->prepare('SELECT filename FROM SITE_DOWNLOAD_FILE WHERE id=?');
-    $lookup->execute([$id]);
-    $name = (string)$lookup->fetchColumn();
-    return $name;
-}
-
-/** Publish as a static attachment when possible, otherwise keep the completed DB copy. */
-function publishDownload(PDO $db, string $id, int $size, string &$name): ?string
-{
-    $dir = __DIR__.'/program/0/';
-    if (!is_file($dir.'.htaccess') || !is_writable($dir) || !function_exists('mb_strcut')) return null;
-    $ext = strtolower(pathinfo($name,PATHINFO_EXTENSION));
-    if (!in_array($ext,DOWNLOAD_TYPES,true)) throw new InvalidArgumentException('不支援此格式。');
-    $stem = trim(preg_replace('/[^\pL\pN _().-]+/u','_',pathinfo($name,PATHINFO_FILENAME)),'. ');
-    $stem = preg_replace('/\.(?:php\d*|phtml|phar|cgi|pl|shtml|htaccess)(?=\.|$)/i','_',$stem);
-    $stem = mb_strcut($stem ?: 'download',0,210,'UTF-8');
-    $filename = $stem.'.'.$ext;
-    $tmp = $dir.'.'.$id.'.part';
-    $out = @fopen($tmp,'xb');
-    if (!$out) return null;
+    $temp = $dir.'.'.$id.'.part';
+    $from = @fopen($source,'rb');
+    if ($from===false) throw new RuntimeException('Cannot read staged upload');
+    $dest = @fopen($temp,'xb');
+    if ($dest===false) {
+        fclose($from);
+        throw new InvalidArgumentException('下載資料夾無法建立檔案，請檢查權限或容量。');
+    }
     try {
-        $part = $db->prepare('SELECT payload FROM SITE_DOWNLOAD_PART WHERE file_id=? AND byte_offset=?');
-        for ($offset=0; $offset<$size; $offset+=DOWNLOAD_PART) {
-            $part->execute([$id,$offset]);
-            $chunk = $part->fetchColumn();
-            if (!is_string($chunk) || strlen($chunk)!==min(DOWNLOAD_PART,$size-$offset)) {
-                throw new RuntimeException('Incomplete download');
-            }
-            if (@fwrite($out,$chunk)!==strlen($chunk)) return null;
+        if (@stream_copy_to_stream($from,$dest)!==$size || !@fflush($dest)) {
+            throw new InvalidArgumentException('下載資料夾寫入失敗，請檢查權限或容量。');
         }
-        if (!@fflush($out)) return null;
-        fclose($out);
-        // Reserve a new name exclusively, then atomically replace only that empty reservation.
-        $reservation = @fopen($dir.$filename,'xb');
-        if (!$reservation && file_exists($dir.$filename)) {
-            $filename = $stem.'-'.substr($id,0,10).'.'.$ext;
-            $reservation = @fopen($dir.$filename,'xb');
+        fclose($dest);
+        // Reserve exactly one unused name, then replace only our reservation.
+        $reservation = @fopen($dir.$name,'xb');
+        if ($reservation===false && file_exists($dir.$name)) {
+            $name = pathinfo($name,PATHINFO_FILENAME).'-'.substr($id,0,10).'.'.pathinfo($name,PATHINFO_EXTENSION);
+            $reservation = @fopen($dir.$name,'xb');
         }
-        if (!$reservation) return null;
+        if ($reservation===false) throw new InvalidArgumentException('下載資料夾無法建立檔名，原有檔案未覆寫。');
         fclose($reservation);
-        if (!@rename($tmp,$dir.$filename)) {
-            @unlink($dir.$filename);
-            return null;
+        if (!@rename($temp,$dir.$name)) {
+            @unlink($dir.$name);
+            throw new InvalidArgumentException('下載資料夾無法發布檔案。');
         }
-        $name = $filename;
-        return '/program/0/'.rawurlencode($filename);
+        return $name;
     } finally {
-        if (is_resource($out)) fclose($out);
-        if (is_file($tmp)) unlink($tmp);
+        fclose($from);
+        if (is_resource($dest)) fclose($dest);
+        @unlink($temp);
     }
 }

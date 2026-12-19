@@ -19,7 +19,7 @@ if ($post) {
 try {
     if ($post) {
         if (isset($_GET['upload'])) {
-            echo json_encode(uploadDownloadPart($MYSQL, $_POST, $_FILES['part'] ?? []), JSON_THROW_ON_ERROR);
+            echo json_encode(uploadDownloadPart($_POST, $_FILES['part'] ?? [], $_SESSION), JSON_THROW_ON_ERROR);
             exit;
         }
         $raw = file_get_contents('php://input', false, null, 0, 1048577);
