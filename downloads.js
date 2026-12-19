@@ -18,9 +18,13 @@ function renderResources(groups) {
         }
     }
     for (const group of groups) {
-        add(output,'h2',group.title).id = group.key;
-        if (group.intro) add(output,'p',group.intro);
-        const table = add(output,'table');
+        const section = add(output,'section');
+        const title = add(section,'h2',group.title);
+        title.id = group.key;
+        section.setAttribute('aria-labelledby',title.id);
+        if (group.intro) add(section,'p',group.intro);
+        const table = add(section,'table');
+        table.setAttribute('aria-labelledby',title.id);
         table.className = 'rank';
         const head = table.createTHead().insertRow();
         for (const title of ['名稱','語言／版本','介紹']) add(head,'th',title);

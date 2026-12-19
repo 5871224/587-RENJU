@@ -58,7 +58,8 @@ try {
     <div class="panel-head">
         <h2>線上資源</h2>
         <div class="panel-tools">
-            <button type="button" class="btn primary" id="add-item">＋ 新增</button>
+            <button type="button" class="btn" id="add-group">＋ 新增分類</button>
+            <button type="button" class="btn primary" id="add-item">＋ 新增項目</button>
         </div>
     </div>
         <div class="table-wrap">
@@ -80,5 +81,5 @@ try {
 <script src="table-tools.js?v=20261023e"></script>
 <script src="bottom-scroll.js?v=20261024a"></script>
 <script src="resource-drag.js?v=20261219d"></script>
-<script src="downloads.js?v=12"></script>
+<script src="downloads.js?v=13"></script>
 </body></html>

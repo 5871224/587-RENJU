@@ -134,6 +134,7 @@ function begin(activeRow = null) {
     table.dataset.editing = '1';
     if (!categoryEdit) unmerge();
     document.getElementById('add-item').disabled = true;
+    document.getElementById('add-group').disabled = true;
     table.tHead.inert = true;
     for (const row of body.rows) row.inert = row !== activeRow;
 }
@@ -154,6 +155,7 @@ function closeRow() {
     table.tHead.inert = false;
     for (const entry of body.rows) entry.inert = false;
     document.getElementById('add-item').disabled = false;
+    document.getElementById('add-group').disabled = false;
     if (index < 0) row.parentElement.remove();
     else {
         row.classList.remove('rank-inline-create-row');
@@ -171,7 +173,8 @@ function submission() {
         const title = categoryEdit.draft.title.trim();
         if (!title) throw new Error('請填寫分類名稱');
         if (groups.some(g=>g!==categoryEdit.group && g.title===title)) throw new Error('分類名稱已存在');
-        payload.page.groups[groups.indexOf(categoryEdit.group)].title = title;
+        if (categoryEdit.group) payload.page.groups[groups.indexOf(categoryEdit.group)].title = title;
+        else payload.page.groups.unshift({key:'category-'+crypto.randomUUID(),title,intro:'',grid:false,items:[]});
     } else {
         const {group,index,item} = rowEdit;
         const list = payload.page.groups[groups.indexOf(group)].items;
@@ -241,7 +244,7 @@ function edit(group,index,row = null) {
 }
 function rename(group,cell) {
     const row = cell.parentElement;
-    const draft = {title:group.title};
+    const draft = {title:group?.title || ''};
     categoryEdit = {cell,group,draft,original:cell.firstElementChild};
     begin(row);
     for (const other of row.cells) if (other!==cell) other.inert=true;
@@ -258,15 +261,27 @@ function rename(group,cell) {
 }
 function cancelRename() {
     const {cell,original}=categoryEdit;
-    cell.replaceChildren(original);
-    for (const other of cell.parentElement.cells) other.inert=false;
+    if (categoryEdit.group) {
+        cell.replaceChildren(original);
+        for (const other of cell.parentElement.cells) other.inert=false;
+    } else cell.closest('tbody').remove();
     for (const row of body.rows) row.inert=false;
     categoryEdit=null;
     dirty=false;
     delete table.dataset.editing;
     table.tHead.inert=false;
-    document.getElementById('add-item').disabled=false;
+    document.getElementById('add-item').disabled = false;
+    document.getElementById('add-group').disabled = false;
 }
+document.getElementById('add-group').onclick = ()=>{
+    const section = table.createTBody();
+    table.insertBefore(section,body);
+    const row = section.insertRow();
+    const category = row.insertCell();
+    for (let i=1; i<7; i++) row.insertCell();
+    rename(null,category);
+    row.scrollIntoView({block:'nearest'});
+};
 document.getElementById('add-item').onclick = ()=>edit(groups[0],-1);
 function renderRow(row,group,i) {
     const item = group.items[i];

@@ -42,11 +42,14 @@ function validateResourcePage(array $input): array
     $page = downloadPage($input);
     unset($page['siteSlots']);
     $keys = [];
+    $titles = [];
     foreach ($page['groups'] as $i=>&$group) {
         $key = $input['groups'][$i]['key'] ?? '';
         if (!is_string($key) || !preg_match('/^[a-z0-9-]+$/D',$key) || isset($keys[$key])) {
             throw new InvalidArgumentException('分類識別碼錯誤，請重新整理。');
         }
+        if (isset($titles[$group['title']])) throw new InvalidArgumentException('分類名稱已存在。');
+        $titles[$group['title']] = true;
         $keys[$key] = true;
         $group['key'] = $key;
         foreach ($group['items'] as $j=>&$item) {
