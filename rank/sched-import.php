@@ -75,7 +75,7 @@ function sriName(string $value): string {
     return mb_strtolower($value, 'UTF-8');
 }
 function sriRankPlayers(PDO $db): array {
-    return $db->query('SELECT ' . sriQ('代號') . ',' . sriQ('姓名') . ' FROM ' . sriQ('PLAYER') . ' ORDER BY ' . sriQ('代號'))->fetchAll(PDO::FETCH_ASSOC);
+    return $db->query('SELECT ' . sriQ('代號') . ',' . sriQ('姓名') . ' FROM ' . sriQ('UI_PLAYER') . ' ORDER BY ' . sriQ('代號'))->fetchAll(PDO::FETCH_ASSOC);
 }
 function sriAutoMatch(array $sourcePlayers, array $rankPlayers): array {
     $byName = [];
@@ -150,7 +150,7 @@ function sriGames(array $snapshot): array {
 function sriExisting(PDO $db, int $id): ?array {
     $stmt = $db->prepare(
         'SELECT ' . sriQ('賽號') . ' AS rank_tournament_id, ' . sriQ('戰績表') .
-        ' FROM ' . sriQ('TOURNAMENT') .
+        ' FROM ' . sriQ('UI_TOURNAMENT') .
         ' WHERE TRIM(CAST(' . sriQ('戰績表') . ' AS CHAR))=?' .
         ' ORDER BY ' . sriQ('賽號') . ' LIMIT 2'
     );
@@ -212,8 +212,8 @@ function sriFindTournaments(PDO $db, string $name, string $date): array {
     $sql = 'SELECT T.' . sriQ('賽號') . ', T.' . sriQ('賽名') .
         ', T.' . sriQ('開始') . ', T.' . sriQ('結束') .
         ', T.' . sriQ('賽制') . ', T.' . sriQ('等級') .
-        ', (SELECT COUNT(*) FROM ' . sriQ('GAME') . ' G WHERE G.' . sriQ('比賽') . '=T.' . sriQ('賽號') . ') AS game_count' .
-        ' FROM ' . sriQ('TOURNAMENT') . ' T WHERE 1=1';
+        ', (SELECT COUNT(*) FROM ' . sriQ('UI_GAME') . ' G WHERE G.' . sriQ('比賽') . '=T.' . sriQ('賽號') . ') AS game_count' .
+        ' FROM ' . sriQ('UI_TOURNAMENT') . ' T WHERE 1=1';
     $args = [];
     if ($name !== '') {
         $sql .= ' AND (T.' . sriQ('賽名') . ' LIKE ? OR CAST(T.' . sriQ('賽號') . ' AS CHAR)=?)';
@@ -239,7 +239,7 @@ function sriTournamentOptions(PDO $db, string $column): array {
     $meta = swissTableColumns($db, 'TOURNAMENT');
     if (!isset($meta[$column])) throw new RuntimeException('TOURNAMENT 缺少「' . $column . '」欄位。');
     $col = sriQ($column);
-    $stmt = $db->query('SELECT DISTINCT TRIM(' . $col . ') AS value FROM ' . sriQ('TOURNAMENT') .
+    $stmt = $db->query('SELECT DISTINCT TRIM(' . $col . ') AS value FROM ' . sriQ('UI_TOURNAMENT') .
         ' WHERE ' . $col . ' IS NOT NULL AND TRIM(' . $col . ')<>'. "''" .
         ' ORDER BY value');
     return array_values(array_filter(array_map(
@@ -335,18 +335,18 @@ function sriCommit(PDO $db, int $sourceId, string $database, array $snapshot, st
                 throw new RuntimeException('Sched #' . $sourceId . ' 已對應排名賽號 ' . $linkedTour . '，請重新讀取後同步更新。');
             }
         } elseif ($mode === 'new') {
-            $tourNo = 1 + (int)$db->query('SELECT COALESCE(MAX(' . sriQ('賽號') . '),0) FROM ' . sriQ('TOURNAMENT'))->fetchColumn();
+            $tourNo = 1 + (int)$db->query('SELECT COALESCE(MAX(' . sriQ('賽號') . '),0) FROM ' . sriQ('UI_TOURNAMENT'))->fetchColumn();
             if ($tourNo < 1 || $tourNo > 999999) throw new RuntimeException('無法分配有效的新賽號。');
         }
 
         $stmt = $db->prepare('SELECT ' . sriQ('賽號') . ',' . sriQ('賽名') . ',' .
-            sriQ('賽制') . ',' . sriQ('戰績表') . ' FROM ' . sriQ('TOURNAMENT') .
+            sriQ('賽制') . ',' . sriQ('戰績表') . ' FROM ' . sriQ('UI_TOURNAMENT') .
             ' WHERE ' . sriQ('賽號') . '=? LIMIT 1');
         $stmt->execute([$tourNo]);
         $target = $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
         if ($mode === 'new') {
             if ($target) throw new RuntimeException('新賽號 ' . $tourNo . ' 已被使用，請重新匯入。');
-            $dup = $db->prepare('SELECT ' . sriQ('賽號') . ' FROM ' . sriQ('TOURNAMENT') .
+            $dup = $db->prepare('SELECT ' . sriQ('賽號') . ' FROM ' . sriQ('UI_TOURNAMENT') .
                 ' WHERE ' . sriQ('賽名') . '=? AND ' . sriQ('開始') . '=? LIMIT 1');
             $dup->execute([(string)$details['賽名'], (string)$details['開始']]);
             if (($old = $dup->fetchColumn()) !== false) {
@@ -371,25 +371,25 @@ function sriCommit(PDO $db, int $sourceId, string $database, array $snapshot, st
             // 保留原始欄位和所有內容（包括棋譜、起始分等），失敗可原樣恢復。
             $db->exec('CREATE TABLE ' . sriQ($backup) . ' LIKE ' . sriQ('GAME'));
             $copy = $db->prepare('INSERT INTO ' . sriQ($backup) . ' SELECT * FROM ' .
-                sriQ('GAME') . ' WHERE ' . sriQ('比賽') . '=?');
+                sriQ('UI_GAME') . ' WHERE ' . sriQ('比賽') . '=?');
             $copy->execute([$tourNo]);
             $oldCount = (int)$db->query('SELECT COUNT(*) FROM ' . sriQ($backup))->fetchColumn();
-            $countSql = $db->prepare('SELECT COUNT(*) FROM ' . sriQ('GAME') .
+            $countSql = $db->prepare('SELECT COUNT(*) FROM ' . sriQ('UI_GAME') .
                 ' WHERE ' . sriQ('比賽') . '=?');
             $countSql->execute([$tourNo]);
             if ($oldCount !== (int)$countSql->fetchColumn()) {
                 throw new RuntimeException('舊 GAME 備份筆數不符，禁止刪除原資料。');
             }
-            $delete = $db->prepare('DELETE FROM ' . sriQ('GAME') . ' WHERE ' . sriQ('比賽') . '=?');
+            $delete = $db->prepare('DELETE FROM ' . sriQ('UI_GAME') . ' WHERE ' . sriQ('比賽') . '=?');
             $deletedOldGames = true;
             $delete->execute([$tourNo]);
         } else {
             // Sched 以賽標匹配賽事，舊組別重匯不變更所屬賽事。
-            $event = $db->prepare('SELECT event_id FROM TOURNAMENT_EVENT WHERE 賽標=?');
+            $event = $db->prepare('SELECT event_id FROM UI_TOURNAMENT_EVENT WHERE 賽標=?');
             $event->execute([$details['賽標']]);
             $details['event_id'] = $event->fetchColumn();
             if (!$details['event_id']) {
-                $db->prepare('INSERT INTO TOURNAMENT_EVENT (賽標) VALUES (?)')->execute([$details['賽標']]);
+                $db->prepare('INSERT INTO UI_TOURNAMENT_EVENT (賽標) VALUES (?)')->execute([$details['賽標']]);
                 $details['event_id'] = (int)$db->lastInsertId();
             }
             if ($details['戰績'] === '') $details['戰績'] = null;
@@ -400,14 +400,14 @@ function sriCommit(PDO $db, int $sourceId, string $database, array $snapshot, st
         foreach ($prepared as $values) {
             sriInsert($db, 'GAME', array_merge(['比賽' => $tourNo], $values));
         }
-        $check = $db->prepare('SELECT COUNT(*) FROM ' . sriQ('GAME') .
+        $check = $db->prepare('SELECT COUNT(*) FROM ' . sriQ('UI_GAME') .
             ' WHERE ' . sriQ('比賽') . '=?');
         $check->execute([$tourNo]);
         if ((int)$check->fetchColumn() !== count($prepared)) {
             throw new RuntimeException('重新匯入 GAME 的筆數驗證失敗。');
         }
         if ($mode === 'existing' && trim((string)($originalLink ?? '')) !== (string)$sourceId) {
-            $update = $db->prepare('UPDATE ' . sriQ('TOURNAMENT') . ' SET ' .
+            $update = $db->prepare('UPDATE ' . sriQ('UI_TOURNAMENT') . ' SET ' .
                 sriQ('戰績表') . '=? WHERE ' . sriQ('賽號') . '=?');
             $update->execute([(string)$sourceId, $tourNo]);
             $linkChanged = true;
@@ -423,25 +423,25 @@ function sriCommit(PDO $db, int $sourceId, string $database, array $snapshot, st
         try {
             if ($deletedOldGames) {
                 // GAME 使用 MyISAM，不能依賴 rollBack；必須以實體備份還原。
-                $clean = $db->prepare('DELETE FROM ' . sriQ('GAME') .
+                $clean = $db->prepare('DELETE FROM ' . sriQ('UI_GAME') .
                     ' WHERE ' . sriQ('比賽') . '=?');
                 $clean->execute([$tourNo]);
-                $db->exec('INSERT INTO ' . sriQ('GAME') .
+                $db->exec('INSERT INTO ' . sriQ('UI_GAME') .
                     ' SELECT * FROM ' . sriQ($backup));
-                $verify = $db->prepare('SELECT COUNT(*) FROM ' . sriQ('GAME') .
+                $verify = $db->prepare('SELECT COUNT(*) FROM ' . sriQ('UI_GAME') .
                     ' WHERE ' . sriQ('比賽') . '=?');
                 $verify->execute([$tourNo]);
                 if ((int)$verify->fetchColumn() !== $oldCount) {
                     throw new RuntimeException('回復舊 GAME 筆數不符。');
                 }
             } elseif ($createdTour) {
-                $db->prepare('DELETE FROM ' . sriQ('GAME') . ' WHERE ' .
+                $db->prepare('DELETE FROM ' . sriQ('UI_GAME') . ' WHERE ' .
                     sriQ('比賽') . '=?')->execute([$tourNo]);
-                $db->prepare('DELETE FROM ' . sriQ('TOURNAMENT') . ' WHERE ' .
+                $db->prepare('DELETE FROM ' . sriQ('UI_TOURNAMENT') . ' WHERE ' .
                     sriQ('賽號') . '=?')->execute([$tourNo]);
             }
             if ($linkChanged) {
-                $db->prepare('UPDATE ' . sriQ('TOURNAMENT') . ' SET ' .
+                $db->prepare('UPDATE ' . sriQ('UI_TOURNAMENT') . ' SET ' .
                     sriQ('戰績表') . '=? WHERE ' . sriQ('賽號') . '=?')->execute([$originalLink, $tourNo]);
             }
             if ($backup !== '') {
@@ -680,7 +680,7 @@ foreach ($games as $game):
 <div id="sri-create-fields">
   <div class="sri-form-grid">
     <datalist id="event-labels">
-    <?php foreach ($MYSQL->query('SELECT 賽標 FROM TOURNAMENT_EVENT ORDER BY event_id DESC') as $event): ?>
+    <?php foreach ($MYSQL->query('SELECT 賽標 FROM UI_TOURNAMENT_EVENT ORDER BY event_id DESC') as $event): ?>
         <option value="<?= sriH($event['賽標']) ?>"></option>
     <?php endforeach; ?>
     </datalist>

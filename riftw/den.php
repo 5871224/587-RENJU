@@ -23,8 +23,8 @@
 	require_once 'login.php';
 	echo "<H1>棋士名單</H1>";
 
-	$statement = $MYSQL->query("SELECT SUM(CASE WHEN D.段數>0 THEN 1 ELSE 0 END)'段位',SUM(CASE WHEN D.段數<0 THEN 1 ELSE 0 END)'級位' FROM (SELECT 代號,MAX(序號)'序號' FROM DEN GROUP BY 代號)`DD` 
-LEFT OUTER JOIN DEN `D`
+	$statement = $MYSQL->query("SELECT SUM(CASE WHEN D.段數>0 THEN 1 ELSE 0 END)'段位',SUM(CASE WHEN D.段數<0 THEN 1 ELSE 0 END)'級位' FROM (SELECT 代號,MAX(序號)'序號' FROM UI_DEN GROUP BY 代號)`DD`
+LEFT OUTER JOIN UI_DEN `D`
 ON DD.代號=D.代號 AND DD.序號=D.序號");
 	$R = $statement->fetchAll();
 
@@ -32,8 +32,8 @@ ON DD.代號=D.代號 AND DD.序號=D.序號");
 
 
 	echo "<TABLE class='rank'>";
-	$statement = $MYSQL->query("SELECT D.代號,D.姓名,D.段位,D.段數,D.原因,D.賽號,D.日期 FROM (SELECT 代號,MAX(序號)'序號' FROM DEN GROUP BY 代號)`DD` 
-LEFT OUTER JOIN DEN `D`
+	$statement = $MYSQL->query("SELECT D.代號,D.姓名,D.段位,D.段數,D.原因,D.賽號,D.日期 FROM (SELECT 代號,MAX(序號)'序號' FROM UI_DEN GROUP BY 代號)`DD`
+LEFT OUTER JOIN UI_DEN `D`
 ON DD.代號=D.代號 AND DD.序號=D.序號
 ORDER BY D.段數 DESC,D.序號");
 

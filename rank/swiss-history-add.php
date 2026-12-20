@@ -50,7 +50,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $summary = trim((string)($row['summary'] ?? ''));
             $title = trim((string)($row['title'] ?? ''));
 
-            $stmt = $MYSQL->prepare('SELECT `姓名` FROM `PLAYER` WHERE `代號`=? LIMIT 1');
+            $stmt = $MYSQL->prepare('SELECT `姓名` FROM `UI_PLAYER` WHERE `代號`=? LIMIT 1');
             $stmt->execute([$player]);
             $name = (string)($stmt->fetchColumn() ?: '');
             if ($name === '') throw new RuntimeException('找不到指定棋手。');
@@ -74,10 +74,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if (!$sets) throw new RuntimeException('沒有可修改的歷程欄位。');
                 $params[] = $recordId;
                 $params[] = $tour;
-                $stmt = $MYSQL->prepare('UPDATE `SUMMARY` SET ' . implode(',', $sets) . ' WHERE `序號`=? AND `賽號`=? LIMIT 1');
+                $stmt = $MYSQL->prepare('UPDATE `UI_SUMMARY` SET ' . implode(',', $sets) . ' WHERE `序號`=? AND `賽號`=? LIMIT 1');
                 $stmt->execute($params);
                 if ($stmt->rowCount() === 0) {
-                    $check = $MYSQL->prepare('SELECT COUNT(*) FROM `SUMMARY` WHERE `序號`=? AND `賽號`=?');
+                    $check = $MYSQL->prepare('SELECT COUNT(*) FROM `UI_SUMMARY` WHERE `序號`=? AND `賽號`=?');
                     $check->execute([$recordId, $tour]);
                     if ((int)$check->fetchColumn() === 0) throw new RuntimeException('找不到要修改的歷程紀錄。');
                 }

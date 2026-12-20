@@ -11,7 +11,7 @@ if ($tour <= 0) {
 }
 
 try {
-    $stmt = $MYSQL->prepare('SELECT t.賽號,t.賽名,e.賽標,t.開始,t.結束,t.賽制,t.event_id FROM TOURNAMENT t JOIN TOURNAMENT_EVENT e ON t.event_id=e.event_id WHERE t.賽號=? LIMIT 1');
+    $stmt = $MYSQL->prepare('SELECT t.賽號,t.賽名,e.賽標,t.開始,t.結束,t.賽制,t.event_id FROM UI_TOURNAMENT t JOIN UI_TOURNAMENT_EVENT e ON t.event_id=e.event_id WHERE t.賽號=? LIMIT 1');
     $stmt->execute([$tour]);
     $current = $stmt->fetch(PDO::FETCH_ASSOC);
     if (!$current) {
@@ -22,11 +22,11 @@ try {
 
     $label = trim((string)($current['賽標'] ?? ''));
     if ($label !== '') {
-        $sameStmt = $MYSQL->prepare('SELECT `賽號`,`賽名`,`賽標`,`開始`,`結束`,`賽制` FROM `TOURNAMENT` WHERE event_id=? ORDER BY `賽號` ASC');
+        $sameStmt = $MYSQL->prepare('SELECT `賽號`,`賽名`,`賽標`,`開始`,`結束`,`賽制` FROM `UI_TOURNAMENT` WHERE event_id=? ORDER BY `賽號` ASC');
         $sameStmt->execute([$current['event_id']]);
         $same = $sameStmt->fetchAll(PDO::FETCH_ASSOC);
 
-        $groups = $MYSQL->query("SELECT t.event_id,e.賽標,MIN(t.賽號) AS `第一賽號` FROM TOURNAMENT t JOIN TOURNAMENT_EVENT e ON e.event_id=t.event_id GROUP BY t.event_id,e.賽標 ORDER BY `第一賽號` ASC")->fetchAll(PDO::FETCH_ASSOC);
+        $groups = $MYSQL->query("SELECT t.event_id,e.賽標,MIN(t.賽號) AS `第一賽號` FROM UI_TOURNAMENT t JOIN UI_TOURNAMENT_EVENT e ON e.event_id=t.event_id GROUP BY t.event_id,e.賽標 ORDER BY `第一賽號` ASC")->fetchAll(PDO::FETCH_ASSOC);
         $index = null;
         foreach ($groups as $i => $group) {
             if ((int)$group['event_id'] === (int)$current['event_id']) {
@@ -52,11 +52,11 @@ try {
     } else {
         $same = [$current];
 
-        $prevStmt = $MYSQL->prepare('SELECT `賽號`,`賽標` FROM `TOURNAMENT` WHERE `賽號`<? ORDER BY `賽號` DESC LIMIT 1');
+        $prevStmt = $MYSQL->prepare('SELECT `賽號`,`賽標` FROM `UI_TOURNAMENT` WHERE `賽號`<? ORDER BY `賽號` DESC LIMIT 1');
         $prevStmt->execute([$tour]);
         $previous = $prevStmt->fetch(PDO::FETCH_ASSOC) ?: null;
 
-        $nextStmt = $MYSQL->prepare('SELECT `賽號`,`賽標` FROM `TOURNAMENT` WHERE `賽號`>? ORDER BY `賽號` ASC LIMIT 1');
+        $nextStmt = $MYSQL->prepare('SELECT `賽號`,`賽標` FROM `UI_TOURNAMENT` WHERE `賽號`>? ORDER BY `賽號` ASC LIMIT 1');
         $nextStmt->execute([$tour]);
         $next = $nextStmt->fetch(PDO::FETCH_ASSOC) ?: null;
     }

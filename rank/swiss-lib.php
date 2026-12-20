@@ -143,13 +143,101 @@ function swissComputeHeadToHead(array &$players, array $games): void {
     }
 }
 
+// UI 檢視表沿用表單欄名。主鍵與自動編號須從實體表讀取。
+const RANK_UI_FIELDS = [
+    'PLAYER' => [
+        'player_id' => '代號',
+        'player_name' => '姓名',
+        'nickname' => '暱稱',
+        'birth_date' => '生日',
+        'gender' => '性別',
+        'rif_id' => 'RIF',
+        'renjunet_player_id' => 'ID',
+        'country' => '國家',
+        'is_visible' => '顯示',
+    ],
+    'TOURNAMENT_EVENT' => [
+        'event_name' => '賽標',
+        'event_info_html' => '比賽資訊',
+    ],
+    'TOURNAMENT' => [
+        'tournament_id' => '賽號',
+        'legacy_event_name' => '賽標',
+        'tournament_name' => '賽名',
+        'start_date' => '開始',
+        'end_date' => '結束',
+        'renjunet_tournament_id' => '棋譜',
+        'result_code' => '戰績',
+        'legacy_event_info_html' => '比賽資訊',
+        'sched_tournament_id' => '戰績表',
+        'rating_level' => '等級',
+        'venue' => '地點',
+        'game_rule' => '規則',
+        'tournament_format' => '賽制',
+    ],
+    'GAME' => [
+        'tournament_id' => '比賽',
+        'round_number' => '輪次',
+        'player1_id' => 'P1',
+        'player2_id' => 'P2',
+        'player1_score' => '勝負',
+        'player1_start_rating' => 'P1分',
+        'player2_start_rating' => 'P2分',
+        'remarks' => '備註',
+        'renjunet_game_id' => '棋譜',
+    ],
+    'RANK' => [
+        'tournament_id' => '比賽',
+        'player_id' => '代號',
+        'rating' => '績分',
+        'total_wins' => '勝',
+        'total_draws' => '和',
+        'total_losses' => '負',
+    ],
+    'DEN' => [
+        'den_id' => '序號',
+        'player_id' => '代號',
+        'player_name' => '姓名',
+        'reason' => '原因',
+        'grade_name' => '段位',
+        'grade_value' => '段數',
+        'tournament_id' => '賽號',
+        'promotion_date' => '日期',
+    ],
+    'SUMMARY' => [
+        'summary_id' => '序號',
+        'record_date' => '日期',
+        'tournament_id' => '賽號',
+        'player_id' => '代號',
+        'player_name' => '姓名',
+        'description' => '摘要',
+        'title' => '頭銜',
+    ],
+    'MEIJIN' => [
+        'tournament_id' => '賽號',
+        'defender_player_id' => '衛冕者',
+        'challenger_player_id' => '挑戰者',
+        'meijin_player_id' => '名人',
+    ],
+    'SITE_NOTICE' => [
+        'tournament_id' => 'tour_id',
+    ],
+];
+
+function rankUiTable(string $table): string {
+    return isset(RANK_UI_FIELDS[$table]) ? 'UI_' . $table : $table;
+}
+
 function swissTableColumns(PDO $db, string $table): array {
     static $cache = [];
     $key = spl_object_id($db) . ':' . $table;
     if (isset($cache[$key])) return $cache[$key];
     $rows = $db->query('SHOW COLUMNS FROM `' . str_replace('`', '``', $table) . '`')->fetchAll(PDO::FETCH_ASSOC);
     $out = [];
-    foreach ($rows as $row) $out[$row['Field']] = $row;
+    foreach ($rows as $row) {
+        $row['Field'] = RANK_UI_FIELDS[$table][$row['Field']] ?? $row['Field'];
+        $out[$row['Field']] = $row;
+    }
     return $cache[$key] = $out;
 }
 
@@ -167,8 +255,8 @@ function swissFetchHistory(PDO $db, int $tour): array {
     if (!$cols) return [];
     $sql = 'SELECT S.*';
     if (isset($cols['代號'])) $sql .= ', P.`姓名` AS `棋手姓名`';
-    $sql .= ' FROM `SUMMARY` S';
-    if (isset($cols['代號'])) $sql .= ' LEFT JOIN `PLAYER` P ON S.`代號`=P.`代號`';
+    $sql .= ' FROM `UI_SUMMARY` S';
+    if (isset($cols['代號'])) $sql .= ' LEFT JOIN `UI_PLAYER` P ON S.`代號`=P.`代號`';
     $sql .= ' WHERE S.`賽號`=? ORDER BY S.`序號`';
     $stmt = $db->prepare($sql);
     $stmt->execute([$tour]);
@@ -176,20 +264,20 @@ function swissFetchHistory(PDO $db, int $tour): array {
 }
 
 function swissFetchPromotions(PDO $db, int $tour): array {
-    $stmt = $db->prepare('SELECT * FROM `DEN` WHERE `賽號`=? ORDER BY `序號`');
+    $stmt = $db->prepare('SELECT * FROM `UI_DEN` WHERE `賽號`=? ORDER BY `序號`');
     $stmt->execute([$tour]);
     return $stmt->fetchAll(PDO::FETCH_ASSOC);
 }
 
 function swissLoadTournament(PDO $db, int $tour): ?array {
-    $stmt = $db->prepare('SELECT t.賽號,t.賽名,e.賽標,t.開始,t.結束,t.賽制,t.event_id FROM TOURNAMENT t JOIN TOURNAMENT_EVENT e ON e.event_id=t.event_id WHERE t.賽號=? LIMIT 1');
+    $stmt = $db->prepare('SELECT t.賽號,t.賽名,e.賽標,t.開始,t.結束,t.賽制,t.event_id FROM UI_TOURNAMENT t JOIN UI_TOURNAMENT_EVENT e ON e.event_id=t.event_id WHERE t.賽號=? LIMIT 1');
     $stmt->execute([$tour]);
     $row = $stmt->fetch(PDO::FETCH_ASSOC);
     return $row ?: null;
 }
 
 function swissLoadGames(PDO $db, int $tour): array {
-    $stmt = $db->prepare("SELECT G.`比賽`,G.`輪次`,G.`P1`,G.`P2`,G.`勝負`,G.`P1分`,G.`P2分`,G.`備註`,P1.`姓名` AS `選手1`,P2.`姓名` AS `選手2` FROM `GAME` G LEFT JOIN `PLAYER` P1 ON G.`P1`=P1.`代號` LEFT JOIN `PLAYER` P2 ON G.`P2`=P2.`代號` WHERE G.`比賽`=? ORDER BY G.`輪次`,G.`P1`,G.`P2`");
+    $stmt = $db->prepare("SELECT G.`比賽`,G.`輪次`,G.`P1`,G.`P2`,G.`勝負`,G.`P1分`,G.`P2分`,G.`備註`,P1.`姓名` AS `選手1`,P2.`姓名` AS `選手2` FROM `UI_GAME` G LEFT JOIN `UI_PLAYER` P1 ON G.`P1`=P1.`代號` LEFT JOIN `UI_PLAYER` P2 ON G.`P2`=P2.`代號` WHERE G.`比賽`=? ORDER BY G.`輪次`,G.`P1`,G.`P2`");
     $stmt->execute([$tour]);
     return $stmt->fetchAll(PDO::FETCH_ASSOC);
 }
@@ -197,13 +285,13 @@ function swissLoadGames(PDO $db, int $tour): array {
 function swissLoadDetailGames(PDO $db, array $tournament): array {
     $ids = [(int)$tournament['賽號']];
     if (trim((string)$tournament['賽制']) === '挑戰賽' && !empty($tournament['event_id'])) {
-        $stmt = $db->prepare("SELECT `賽號` FROM `TOURNAMENT` WHERE `賽制`='挑戰賽' AND event_id=? ORDER BY `開始`,`賽號`");
+        $stmt = $db->prepare("SELECT `賽號` FROM `UI_TOURNAMENT` WHERE `賽制`='挑戰賽' AND event_id=? ORDER BY `開始`,`賽號`");
         $stmt->execute([$tournament['event_id']]);
         $ids = array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
         if (!$ids) $ids = [(int)$tournament['賽號']];
     }
     $ph = implode(',', array_fill(0, count($ids), '?'));
-    $sql = "SELECT G.`比賽`,G.`輪次`,G.`P1`,G.`P2`,G.`勝負`,G.`P1分`,G.`P2分`,G.`備註`,P1.`姓名` AS `選手1`,P2.`姓名` AS `選手2`,T.`賽名` AS `比賽名稱`,T.`開始` AS `比賽日期` FROM `GAME` G INNER JOIN `TOURNAMENT` T ON G.`比賽`=T.`賽號` LEFT JOIN `PLAYER` P1 ON G.`P1`=P1.`代號` LEFT JOIN `PLAYER` P2 ON G.`P2`=P2.`代號` WHERE G.`比賽` IN ($ph) AND TRIM(COALESCE(G.`備註`,'')) <> '輪空' ORDER BY T.`開始`,T.`賽號`,G.`輪次`,G.`P1`,G.`P2`";
+    $sql = "SELECT G.`比賽`,G.`輪次`,G.`P1`,G.`P2`,G.`勝負`,G.`P1分`,G.`P2分`,G.`備註`,P1.`姓名` AS `選手1`,P2.`姓名` AS `選手2`,T.`賽名` AS `比賽名稱`,T.`開始` AS `比賽日期` FROM `UI_GAME` G INNER JOIN `UI_TOURNAMENT` T ON G.`比賽`=T.`賽號` LEFT JOIN `UI_PLAYER` P1 ON G.`P1`=P1.`代號` LEFT JOIN `UI_PLAYER` P2 ON G.`P2`=P2.`代號` WHERE G.`比賽` IN ($ph) AND TRIM(COALESCE(G.`備註`,'')) <> '輪空' ORDER BY T.`開始`,T.`賽號`,G.`輪次`,G.`P1`,G.`P2`";
     $stmt = $db->prepare($sql); $stmt->execute($ids);
     return $stmt->fetchAll(PDO::FETCH_ASSOC);
 }
@@ -213,7 +301,7 @@ function swissLoadRanksBefore(PDO $db, array &$players, array $tournament): void
     if (!$ids) return;
     $ph = implode(',', array_fill(0, count($ids), '?'));
     $params = $ids;
-    $sql = "SELECT `代號`,`日期`,`段位` FROM `DEN` WHERE `代號` IN ($ph)";
+    $sql = "SELECT `代號`,`日期`,`段位` FROM `UI_DEN` WHERE `代號` IN ($ph)";
     if (!empty($tournament['開始'])) {
         $dayBefore = date('Y-m-d', strtotime($tournament['開始'] . ' -1 day'));
         $sql .= ' AND `日期`<=?'; $params[] = $dayBefore;
@@ -245,8 +333,8 @@ function swissLoadPriorRatings(PDO $db, array &$players, array $tournament): voi
     if ($tourNo < 1) return;
     $ph = implode(',', array_fill(0, count($missing), '?'));
     $params = $missing;
-    $sql = "SELECT R.`代號`,R.`績分` FROM `RANK` R " .
-        "INNER JOIN `TOURNAMENT` T ON T.`賽號`=R.`比賽` " .
+    $sql = "SELECT R.`代號`,R.`績分` FROM `UI_RANK` R " .
+        "INNER JOIN `UI_TOURNAMENT` T ON T.`賽號`=R.`比賽` " .
         "WHERE R.`代號` IN ($ph) AND R.`績分`>0";
     $start = substr(trim((string)($tournament['開始'] ?? '')), 0, 10);
     if ($start !== '') {
@@ -393,7 +481,7 @@ function swissBuildTournamentData(PDO $db, int $tour): array {
 }
 
 function swissInsertAdaptive(PDO $db, string $table, array $values): void {
-    $meta=swissTableColumns($db,$table); $cols=[]; $ph=[]; $params=[];
+    $meta=swissTableColumns($db,$table); $table=rankUiTable($table); $cols=[]; $ph=[]; $params=[];
     foreach ($meta as $name=>$info) {
         if (($info['Extra']??'')==='auto_increment') continue;
         if (array_key_exists($name,$values)) { $cols[]='`'.str_replace('`','``',$name).'`'; $ph[]='?'; $params[]=$values[$name]; continue; }

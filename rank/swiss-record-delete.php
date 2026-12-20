@@ -8,7 +8,7 @@ $tour = max(0, (int)($_POST['TOUR'] ?? 0));
 $id = max(0, (int)($_POST['id'] ?? 0));
 if ($table === '' || $tour <= 0 || $id <= 0) { http_response_code(400); exit('參數錯誤'); }
 try {
-    $stmt = $MYSQL->prepare("DELETE FROM `$table` WHERE `序號`=? AND `賽號`=? LIMIT 1");
+    $stmt = $MYSQL->prepare("DELETE FROM `UI_$table` WHERE `序號`=? AND `賽號`=? LIMIT 1");
     $stmt->execute([$id, $tour]);
     header('Location: swiss.php?TOUR=' . $tour);
     exit;

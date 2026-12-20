@@ -78,7 +78,7 @@ function rankPagedQuery(
         }
     }
     $where = $conditions ? ' WHERE ' . implode(' AND ', $conditions) : '';
-    $from = ' FROM ' . qi($table);
+    $from = ' FROM ' . qi(rankUiTable($table));
     $countStmt = $db->prepare('SELECT COUNT(*)' . $from . $where);
     $countStmt->execute($args);
     $total = (int)$countStmt->fetchColumn();

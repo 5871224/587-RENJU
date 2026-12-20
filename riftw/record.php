@@ -278,18 +278,18 @@ switch ($selected) {
             ROUND(G.賽前分,2) AS 賽前分, ROUND(R.績分,2) AS 績分,
             ROUND(ROUND(R.績分,2)-ROUND(G.賽前分,2),2) AS 得分,
             T.賽名
-          FROM `RANK` R
-          JOIN PLAYER P ON R.代號=P.代號 AND P.顯示=1
-          JOIN TOURNAMENT T ON R.比賽=T.賽號
+          FROM `UI_RANK` R
+          JOIN UI_PLAYER P ON R.代號=P.代號 AND P.顯示=1
+          JOIN UI_TOURNAMENT T ON R.比賽=T.賽號
           JOIN (SELECT 比賽, MAX(輪次) AS 最大輪次
-                FROM GAME WHERE COALESCE(備註,'') <> '輪空' GROUP BY 比賽) GG
+                FROM UI_GAME WHERE COALESCE(備註,'') <> '輪空' GROUP BY 比賽) GG
             ON R.比賽=GG.比賽
           JOIN (
             SELECT X.比賽, X.代號, MIN(X.起分) AS 賽前分
             FROM (
-              SELECT 比賽, P1 AS 代號, P1分 AS 起分 FROM GAME WHERE COALESCE(備註,'') <> '輪空'
+              SELECT 比賽, P1 AS 代號, P1分 AS 起分 FROM UI_GAME WHERE COALESCE(備註,'') <> '輪空'
               UNION ALL
-              SELECT 比賽, P2 AS 代號, P2分 AS 起分 FROM GAME WHERE COALESCE(備註,'') <> '輪空'
+              SELECT 比賽, P2 AS 代號, P2分 AS 起分 FROM UI_GAME WHERE COALESCE(備註,'') <> '輪空'
             ) X GROUP BY X.比賽, X.代號
           ) G ON R.比賽=G.比賽 AND R.代號=G.代號
           WHERE R.勝+R.和+R.負-GG.最大輪次>=15
@@ -390,11 +390,11 @@ switch ($selected) {
      $record = $MYSQL->query("SELECT D.段位, D.段數, COUNT(R.績分) AS 人數,
          ROUND(AVG(R.績分),2) AS 平均,
          MAX(ROUND(R.績分,2)) AS 最高
-         FROM (SELECT 代號, MAX(日期) AS 日期 FROM DEN GROUP BY 代號) B
-         LEFT JOIN (SELECT 代號, MAX(比賽) AS G FROM `RANK` GROUP BY 代號) T
+         FROM (SELECT 代號, MAX(日期) AS 日期 FROM UI_DEN GROUP BY 代號) B
+         LEFT JOIN (SELECT 代號, MAX(比賽) AS G FROM `UI_RANK` GROUP BY 代號) T
            ON B.代號=T.代號
-         LEFT JOIN `RANK` R ON T.代號=R.代號 AND T.G=R.比賽
-         LEFT JOIN DEN D ON B.代號=D.代號 AND B.日期=D.日期
+         LEFT JOIN `UI_RANK` R ON T.代號=R.代號 AND T.G=R.比賽
+         LEFT JOIN UI_DEN D ON B.代號=D.代號 AND B.日期=D.日期
          GROUP BY D.段位, D.段數
          ORDER BY D.段數 DESC");
 
@@ -487,14 +487,14 @@ switch ($selected) {
           break;
      case 'meijin-history':
           
-          $record = $MYSQL->query("SELECT LEFT(T.賽名,3)'屆數',P.姓名 '衛冕者',P1.姓名 '挑戰者',P2.姓名 '名人',datediff(T.結束,P2.生日)/365.25'年紀' FROM `MEIJIN` `M`
-LEFT OUTER JOIN `TOURNAMENT` `T`
+          $record = $MYSQL->query("SELECT LEFT(T.賽名,3)'屆數',P.姓名 '衛冕者',P1.姓名 '挑戰者',P2.姓名 '名人',datediff(T.結束,P2.生日)/365.25'年紀' FROM `UI_MEIJIN` `M`
+LEFT OUTER JOIN `UI_TOURNAMENT` `T`
 ON M.賽號=T.賽號
-LEFT OUTER JOIN `PLAYER` `P`
+LEFT OUTER JOIN `UI_PLAYER` `P`
 ON M.衛冕者=P.代號
-LEFT OUTER JOIN `PLAYER` `P1`
+LEFT OUTER JOIN `UI_PLAYER` `P1`
 ON M.挑戰者=P1.代號
-LEFT OUTER JOIN `PLAYER` `P2`
+LEFT OUTER JOIN `UI_PLAYER` `P2`
 ON M.名人=P2.代號");
 
      echo "<H2>一舉成名</H2>（名人賽挑戰賽對戰組合及各屆名人年紀）<BR/><TABLE class='rank'><colgroup><col width='100'><col width='100'><col width='100'><col width='100'><col width='100'></colgroup><TR><TH>屆數</TH><TH>衛冕者</TH><TH>挑戰者</TH><TH>本屆名人</TH><TH>年紀</TH></TR>";
@@ -510,9 +510,9 @@ ON M.名人=P2.代號");
      // 正式排名資格與 rank.php 一致：PLAYER.顯示=1、正式對局 >=15、最近五年內有 RANK 出賽紀錄。
      // 不限制績分下限；一次讀取排名與正式對局統計，避免每場比賽重查整張排名表。
      $leaderRatingStmt = $MYSQL->prepare("SELECT R.`代號`, R.`比賽`, R.`績分`, P.`姓名`, DATE(T.`結束`) AS `日期`
-          FROM `RANK` R
-          INNER JOIN `TOURNAMENT` T ON T.`賽號` = R.`比賽`
-          INNER JOIN `PLAYER` P ON P.`代號` = R.`代號`
+          FROM `UI_RANK` R
+          INNER JOIN `UI_TOURNAMENT` T ON T.`賽號` = R.`比賽`
+          INNER JOIN `UI_PLAYER` P ON P.`代號` = R.`代號`
           WHERE P.`顯示` = 1 AND R.`績分` IS NOT NULL
             AND T.`結束` IS NOT NULL AND DATE(T.`結束`) <= ?
           ORDER BY T.`結束`, R.`比賽`, R.`代號`");
@@ -541,14 +541,14 @@ ON M.名人=P2.代號");
      $leaderGamesStmt = $MYSQL->prepare("SELECT X.`日期`, X.`代號`, COUNT(*) AS `對局數`
           FROM (
                SELECT DATE(T.`結束`) AS `日期`, G.`P1` AS `代號`
-               FROM `GAME` `G`
-               INNER JOIN `TOURNAMENT` T ON T.`賽號` = G.`比賽`
+               FROM `UI_GAME` `G`
+               INNER JOIN `UI_TOURNAMENT` T ON T.`賽號` = G.`比賽`
                WHERE G.`備註` IS NULL AND G.`P1` <> 0 AND T.`結束` IS NOT NULL
                  AND DATE(T.`結束`) <= ?
                UNION ALL
                SELECT DATE(T.`結束`) AS `日期`, G.`P2` AS `代號`
-               FROM `GAME` `G`
-               INNER JOIN `TOURNAMENT` T ON T.`賽號` = G.`比賽`
+               FROM `UI_GAME` `G`
+               INNER JOIN `UI_TOURNAMENT` T ON T.`賽號` = G.`比賽`
                WHERE G.`備註` IS NULL AND G.`P2` <> 0 AND T.`結束` IS NOT NULL
                  AND DATE(T.`結束`) <= ?
           ) X
@@ -639,9 +639,9 @@ ON M.名人=P2.代號");
      case 'peak':
           
           $statement = $MYSQL->query("SELECT P.代號, P.姓名, R.績分, T.結束
-          FROM `RANK` R
-          INNER JOIN PLAYER P ON P.代號=R.代號 AND P.顯示=1
-          INNER JOIN TOURNAMENT T ON T.賽號=R.比賽
+          FROM `UI_RANK` R
+          INNER JOIN UI_PLAYER P ON P.代號=R.代號 AND P.顯示=1
+          INNER JOIN UI_TOURNAMENT T ON T.賽號=R.比賽
           WHERE R.勝+R.和+R.負>=15 AND R.績分 IS NOT NULL
           ORDER BY R.績分 DESC, T.結束 ASC, R.代號 ASC");
 

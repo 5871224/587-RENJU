@@ -12,11 +12,11 @@ ECHO "<H2>計分比賽</H2>";
 
 $statement = $MYSQL->query("SELECT TT.賽號,TT.開始,TT.結束,TT.賽名,COUNT(R.比賽)'人數',TT.局數,TT.棋譜
 FROM (SELECT T.*,COUNT(G.比賽)'局數'
-FROM TOURNAMENT `T`
-LEFT OUTER JOIN GAME `G`
+FROM UI_TOURNAMENT `T`
+LEFT OUTER JOIN UI_GAME `G`
 ON T.賽號=G.比賽
 GROUP BY T.賽號,T.賽名,T.開始,T.結束) `TT`
-LEFT OUTER JOIN RANK `R`
+LEFT OUTER JOIN UI_RANK `R`
 ON TT.賽號=R.比賽
 GROUP BY TT.賽號,TT.賽名,TT.開始,TT.結束
 ");

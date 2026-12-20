@@ -141,13 +141,13 @@ CREATE TABLE IF NOT EXISTS `SITE_NOTICE` (
   `type` ENUM('UPDATE','TOURNAMENT','NEWS') NOT NULL DEFAULT 'UPDATE' COMMENT '訊息類型',
   `title` VARCHAR(255) NOT NULL COMMENT '首頁顯示文字',
   `url` VARCHAR(500) DEFAULT NULL COMMENT '一般訊息連結網址',
-  `tour_id` INT DEFAULT NULL COMMENT '關聯賽事編號',
+  `tournament_id` INT DEFAULT NULL COMMENT '關聯賽事編號',
   `is_visible` TINYINT(1) NOT NULL DEFAULT 1 COMMENT '1=顯示，0=隱藏',
   `is_pinned` TINYINT(1) NOT NULL DEFAULT 0 COMMENT '1=置頂，0=一般',
   `sort_order` INT NOT NULL DEFAULT 0 COMMENT '同日期自訂排序，數字大者優先',
   PRIMARY KEY (`id`),
   KEY `idx_site_notice_list` (`is_visible`,`type`,`is_pinned`,`notice_date`,`sort_order`),
-  KEY `idx_site_notice_tour` (`tour_id`)
+  KEY `idx_site_notice_tour` (`tournament_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='網站首頁更新與比賽訊息'
 SQL);
 }
@@ -265,13 +265,13 @@ try {
     } elseif (isset($views[$view])) {
         $current = $views[$view];
         $table = $current['table'];
-        foreach ($MYSQL->query('SHOW COLUMNS FROM ' . qi($table))->fetchAll(PDO::FETCH_ASSOC) as $meta) {
+        foreach (swissTableColumns($MYSQL, $table) as $meta) {
             $columns[] = $meta['Field'];
             $columnMeta[$meta['Field']] = $meta;
             if (($meta['Key'] ?? '') === 'PRI') $primaryKeys[] = $meta['Field'];
         }
         if ($table === 'TOURNAMENT') {
-            $eventOptions = [''=>'請選擇賽事'] + $MYSQL->query('SELECT event_id, 賽標 FROM TOURNAMENT_EVENT ORDER BY event_id DESC')->fetchAll(PDO::FETCH_KEY_PAIR);
+            $eventOptions = [''=>'請選擇賽事'] + $MYSQL->query('SELECT event_id, 賽標 FROM UI_TOURNAMENT_EVENT ORDER BY event_id DESC')->fetchAll(PDO::FETCH_KEY_PAIR);
             $columns = ['賽號','event_id','賽名','開始','結束','棋譜','戰績','比賽資訊','戰績表','等級','地點','規則','賽制'];
             if ($searchField === '賽標') $searchField = 'event_id';
         }
@@ -283,7 +283,7 @@ try {
 
         if ($isNew && isset($columnMeta['序號']) && !in_array($table, ['DEN', 'SUMMARY'], true)) {
             $newDefaults['序號'] = (string)((int)$MYSQL->query(
-                'SELECT COALESCE(MAX(' . qi('序號') . '),0)+1 FROM ' . qi($table)
+                'SELECT COALESCE(MAX(' . qi('序號') . '),0)+1 FROM ' . qi(rankUiTable($table))
             )->fetchColumn());
         }
         if ($isNew && $table === 'PLAYER' && isset($columnMeta['姓名'])) {
@@ -292,7 +292,7 @@ try {
         }
         if ($isNew && in_array($table, ['SITE_RESOURCE','SITE_RULE_ITEM'], true)) {
             $newDefaults['is_visible'] = '1';
-            $newDefaults['sort_order'] = (string)((int)$MYSQL->query('SELECT COALESCE(MAX(sort_order),0)+1 FROM ' . qi($table))->fetchColumn());
+            $newDefaults['sort_order'] = (string)((int)$MYSQL->query('SELECT COALESCE(MAX(sort_order),0)+1 FROM ' . qi(rankUiTable($table)))->fetchColumn());
             if ($table === 'SITE_RESOURCE') $newDefaults['category'] = 'learning';
             if ($table === 'SITE_RULE_ITEM') $newDefaults['page_slug'] = 'rulehome';
         }
@@ -341,7 +341,7 @@ try {
                 }
                 if (count($ids) !== count(array_unique($ids))) throw new RuntimeException('排序項目不可重複。');
                 $MYSQL->beginTransaction();
-                $stmtCurrent = $MYSQL->prepare('SELECT id FROM ' . qi($table) . ' WHERE ' . qi($groupColumn) . '=? ORDER BY sort_order,id FOR UPDATE');
+                $stmtCurrent = $MYSQL->prepare('SELECT id FROM ' . qi(rankUiTable($table)) . ' WHERE ' . qi($groupColumn) . '=? ORDER BY sort_order,id FOR UPDATE');
                 $stmtCurrent->execute([$category]);
                 $existing = array_map('intval', $stmtCurrent->fetchAll(PDO::FETCH_COLUMN));
                 // A paginated view submits only the visible rows of this category.
@@ -360,7 +360,7 @@ try {
                     if (isset($submittedSet[$storedId])) $storedId = $ids[$next++];
                 }
                 unset($storedId);
-                $stmtUpdate = $MYSQL->prepare('UPDATE ' . qi($table) . ' SET sort_order=? WHERE id=? AND ' . qi($groupColumn) . '=?');
+                $stmtUpdate = $MYSQL->prepare('UPDATE ' . qi(rankUiTable($table)) . ' SET sort_order=? WHERE id=? AND ' . qi($groupColumn) . '=?');
                 foreach ($existing as $index => $id) $stmtUpdate->execute([($index + 1) * 10, $id, $category]);
                 $MYSQL->commit();
                 echo json_encode(['ok' => true], JSON_UNESCAPED_UNICODE);
@@ -377,12 +377,12 @@ try {
             $after = filter_var($_POST['after_tour'] ?? null, FILTER_VALIDATE_INT);
             if ($after === false || $after === null || $after < 1) throw new RuntimeException('請輸入正確的賽號。');
 
-            $stmtExists = $MYSQL->prepare('SELECT COUNT(*) FROM `TOURNAMENT` WHERE `賽號`=?');
+            $stmtExists = $MYSQL->prepare('SELECT COUNT(*) FROM `UI_TOURNAMENT` WHERE `賽號`=?');
             $stmtExists->execute([$after]);
             if ((int)$stmtExists->fetchColumn() === 0) throw new RuntimeException('指定的賽號 ' . $after . ' 不存在。');
 
             $emptyNo = $after + 1;
-            $stmtGap = $MYSQL->prepare('SELECT COUNT(*) FROM `TOURNAMENT` WHERE `賽號`=?');
+            $stmtGap = $MYSQL->prepare('SELECT COUNT(*) FROM `UI_TOURNAMENT` WHERE `賽號`=?');
             $stmtGap->execute([$emptyNo]);
             if ((int)$stmtGap->fetchColumn() === 0) {
                 header('Location: ' . listUrl('tournaments', '', '', ['already_empty' => $emptyNo]));
@@ -397,7 +397,7 @@ try {
                 $MYSQL->beginTransaction();
                 foreach ($shiftTargets as [$targetTable, $targetColumn]) {
                     $stmtShift = $MYSQL->prepare(
-                        'UPDATE ' . qi($targetTable) . ' SET ' . qi($targetColumn) . '=' . qi($targetColumn) . '+1' .
+                        'UPDATE ' . qi(rankUiTable($targetTable)) . ' SET ' . qi($targetColumn) . '=' . qi($targetColumn) . '+1' .
                         ' WHERE ' . qi($targetColumn) . '>? ORDER BY ' . qi($targetColumn) . ' DESC'
                     );
                     $stmtShift->execute([$after]);
@@ -425,7 +425,7 @@ try {
                 $category = (string)($fields[$groupField] ?? '');
                 $allowed = $table === 'SITE_RESOURCE' ? ['learning','playing'] : ['rulehome','renju-rule','gomoku-rule','other'];
                 if (!in_array($category, $allowed, true)) throw new RuntimeException('請選擇正確的分類。');
-                $next = $MYSQL->prepare('SELECT COALESCE(MAX(sort_order),0)+10 FROM ' . qi($table) . ' WHERE ' . qi($groupField) . '=?');
+                $next = $MYSQL->prepare('SELECT COALESCE(MAX(sort_order),0)+10 FROM ' . qi(rankUiTable($table)) . ' WHERE ' . qi($groupField) . '=?');
                 $next->execute([$category]);
                 $fields['sort_order'] = (int)$next->fetchColumn();
             }
@@ -456,7 +456,7 @@ try {
 
             if (isset($columnMeta['序號']) && trim((string)($fields['序號'] ?? '')) === '') {
                 $fields['序號'] = (string)((int)$MYSQL->query(
-                    'SELECT COALESCE(MAX(' . qi('序號') . '),0)+1 FROM ' . qi($table)
+                    'SELECT COALESCE(MAX(' . qi('序號') . '),0)+1 FROM ' . qi(rankUiTable($table))
                 )->fetchColumn());
             }
             if ($table === 'TOURNAMENT') {
@@ -478,7 +478,7 @@ try {
             }
             if (!$insertColumns) throw new RuntimeException('沒有可新增的欄位。');
             $stmtInsert = $MYSQL->prepare(
-                'INSERT INTO ' . qi($table) . ' (' . implode(',', $insertColumns) . ') VALUES (' . implode(',', $placeholders) . ')'
+                'INSERT INTO ' . qi(rankUiTable($table)) . ' (' . implode(',', $insertColumns) . ') VALUES (' . implode(',', $placeholders) . ')'
             );
             $stmtInsert->execute($params);
             if ($table === 'TOURNAMENT') saveTournamentInfo($MYSQL, $infoChange);
@@ -541,7 +541,7 @@ try {
                 $params[] = $original[$pk];
             }
             $stmtUpdate = $MYSQL->prepare(
-                'UPDATE ' . qi($table) . ' SET ' . implode(',', $sets) . ' WHERE ' . implode(' AND ', $where) . ' LIMIT 1'
+                'UPDATE ' . qi(rankUiTable($table)) . ' SET ' . implode(',', $sets) . ' WHERE ' . implode(' AND ', $where) . ' LIMIT 1'
             );
             $stmtUpdate->execute($params);
             if ($table === 'TOURNAMENT') saveTournamentInfo($MYSQL, $infoChange);
@@ -561,7 +561,7 @@ try {
                 $params[] = $original[$pk];
             }
             $stmtDelete = $MYSQL->prepare(
-                'DELETE FROM ' . qi($table) . ' WHERE ' . implode(' AND ', $where) . ' LIMIT 1'
+                'DELETE FROM ' . qi(rankUiTable($table)) . ' WHERE ' . implode(' AND ', $where) . ' LIMIT 1'
             );
             $stmtDelete->execute($params);
             if ($table === 'TOURNAMENT') saveTournamentInfo($MYSQL, $infoChange);
@@ -581,7 +581,7 @@ try {
                 $params[] = $original[$pk];
             }
             $stmtEdit = $MYSQL->prepare(
-                'SELECT * FROM ' . qi($table) . ' WHERE ' . implode(' AND ', $where) . ' LIMIT 1'
+                'SELECT * FROM ' . qi(rankUiTable($table)) . ' WHERE ' . implode(' AND ', $where) . ' LIMIT 1'
             );
             $stmtEdit->execute($params);
             $editRow = $stmtEdit->fetch(PDO::FETCH_ASSOC) ?: null;
@@ -613,7 +613,7 @@ try {
                 $defaultOrder
             );
         } else {
-            $sql = 'SELECT * FROM ' . qi($table);
+            $sql = 'SELECT * FROM ' . qi(rankUiTable($table));
             $params = [];
             if ($q !== '' && $columns) {
                 if ($searchField !== '') {

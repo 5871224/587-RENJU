@@ -38,7 +38,7 @@ try {
     });
 
     $formalGameCount = (int)$MYSQL->query(
-        "SELECT COUNT(*) FROM `GAME` G JOIN `TOURNAMENT` T ON T.`賽號`=G.`比賽` " .
+        "SELECT COUNT(*) FROM `UI_GAME` G JOIN `UI_TOURNAMENT` T ON T.`賽號`=G.`比賽` " .
         "WHERE T.`等級` BETWEEN 1 AND 6 AND COALESCE(G.`備註`,'')=''"
     )->fetchColumn();
 

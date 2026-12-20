@@ -51,21 +51,21 @@ if ($scriptName === 'record.php') {
         }
 
         private function filterGameTable($sql) {
-            if (!is_string($sql) || strpos($sql, '`GAME`') === false) return $sql;
+            if (!is_string($sql) || strpos($sql, '`UI_GAME`') === false) return $sql;
 
-            $filteredGame = "(SELECT * FROM `renjuorg_587`.`GAME` WHERE COALESCE(`備註`, '') <> '輪空')";
+            $filteredGame = "(SELECT * FROM `renjuorg_587`.`UI_GAME` WHERE COALESCE(`備註`, '') <> '輪空')";
 
-            // 先處理有明確別名的 FROM/JOIN `GAME` `G1`，避免衍生表出現雙重別名。
+            // 先處理有明確別名的 FROM/JOIN `UI_GAME` `G1`，避免衍生表出現雙重別名。
             $sql = preg_replace(
-                '/\\b(FROM|JOIN)\\s+`GAME`\\s+(`[^`]+`)/i',
+                '/\\b(FROM|JOIN)\\s+`UI_GAME`\\s+(`[^`]+`)/i',
                 '$1 ' . $filteredGame . ' $2',
                 $sql
             );
 
-            // 再處理沒有別名的 GAME；MySQL 衍生表必須有別名，因此補上 `GAME`。
+            // 再處理沒有別名的 GAME；MySQL 衍生表必須有別名，因此補上 `UI_GAME`。
             $sql = preg_replace(
-                '/\\b(FROM|JOIN)\\s+`GAME`/i',
-                '$1 ' . $filteredGame . ' `GAME`',
+                '/\\b(FROM|JOIN)\\s+`UI_GAME`/i',
+                '$1 ' . $filteredGame . ' `UI_GAME`',
                 $sql
             );
 

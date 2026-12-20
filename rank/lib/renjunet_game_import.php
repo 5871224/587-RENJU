@@ -27,7 +27,7 @@ function rgiRenjuScore($raw): ?float {
  * TOURNAMENT.棋譜 = RenjuNet 賽事編號 (RENJUNET_TOURNAMENT.id)。
  */
 function rgiLatestMappedRankTour(PDO $db): int {
-    $s=$db->query('SELECT '.rgiQ('賽號').' FROM '.rgiQ('TOURNAMENT').' WHERE '.
+    $s=$db->query('SELECT '.rgiQ('賽號').' FROM '.rgiQ('UI_TOURNAMENT').' WHERE '.
         'TRIM(COALESCE('.rgiQ('棋譜').",'')) REGEXP '^[0-9]+$'".
         ' ORDER BY '.rgiQ('賽號').' DESC LIMIT 1');
     return (int)$s->fetchColumn();
@@ -41,15 +41,15 @@ function rgiRenjuTourFromRank(array $tour): int {
     return $id;
 }
 function rgiRankLoad(PDO $db,int $tour): array {
-    $s=$db->prepare('SELECT '.rgiQ('賽號').','.rgiQ('賽名').','.rgiQ('棋譜').' FROM '.rgiQ('TOURNAMENT').' WHERE '.rgiQ('賽號').'=?');
+    $s=$db->prepare('SELECT '.rgiQ('賽號').','.rgiQ('賽名').','.rgiQ('棋譜').' FROM '.rgiQ('UI_TOURNAMENT').' WHERE '.rgiQ('賽號').'=?');
     $s->execute([$tour]); $t=$s->fetch(PDO::FETCH_ASSOC);
     if (!$t) throw new RuntimeException('排名系統找不到賽號 '.$tour.'。');
     $s=$db->prepare('SELECT G.'.rgiQ('比賽').',G.'.rgiQ('輪次').',G.'.rgiQ('P1').',G.'.rgiQ('P2').
         ',G.'.rgiQ('勝負').',G.'.rgiQ('備註').',G.'.rgiQ('棋譜').
         ',A.'.rgiQ('姓名').' AS a_name,B.'.rgiQ('姓名').' AS b_name '.
-        'FROM '.rgiQ('GAME').' G '.
-        'LEFT JOIN '.rgiQ('PLAYER').' A ON G.'.rgiQ('P1').'=A.'.rgiQ('代號').' '.
-        'LEFT JOIN '.rgiQ('PLAYER').' B ON G.'.rgiQ('P2').'=B.'.rgiQ('代號').' '.
+        'FROM '.rgiQ('UI_GAME').' G '.
+        'LEFT JOIN '.rgiQ('UI_PLAYER').' A ON G.'.rgiQ('P1').'=A.'.rgiQ('代號').' '.
+        'LEFT JOIN '.rgiQ('UI_PLAYER').' B ON G.'.rgiQ('P2').'=B.'.rgiQ('代號').' '.
         'WHERE G.'.rgiQ('比賽').'=? ORDER BY G.'.rgiQ('輪次').',G.'.rgiQ('P1').',G.'.rgiQ('P2'));
     $s->execute([$tour]); $games=$s->fetchAll(PDO::FETCH_ASSOC);
     $ids=[];
@@ -57,7 +57,7 @@ function rgiRankLoad(PDO $db,int $tour): array {
     $players=[];
     if ($ids) {
         $ph=implode(',',array_fill(0,count($ids),'?'));
-        $s=$db->prepare('SELECT '.rgiQ('代號').','.rgiQ('姓名').','.rgiQ('ID').','.rgiQ('RIF').' FROM '.rgiQ('PLAYER').
+        $s=$db->prepare('SELECT '.rgiQ('代號').','.rgiQ('姓名').','.rgiQ('ID').','.rgiQ('RIF').' FROM '.rgiQ('UI_PLAYER').
             ' WHERE '.rgiQ('代號').' IN ('.$ph.') ORDER BY '.rgiQ('姓名'));
         $s->execute(array_keys($ids));
         foreach ($s->fetchAll(PDO::FETCH_ASSOC) as $p) $players[(int)$p['代號']]=$p;
@@ -159,7 +159,7 @@ function rgiPairMatches(array $local,array $source,array $map): bool {
 function rgiUsedSourceIds(PDO $db,array $sources): array {
     if(!$sources) return [];
     $ids=array_keys($sources);$placeholders=implode(',',array_fill(0,count($ids),'?'));
-    $s=$db->prepare('SELECT '.rgiQ('棋譜').' FROM '.rgiQ('GAME').
+    $s=$db->prepare('SELECT '.rgiQ('棋譜').' FROM '.rgiQ('UI_GAME').
         ' WHERE '.rgiQ('棋譜').' IN ('.$placeholders.')');
     $s->execute(array_map('strval',$ids));$used=[];
     foreach($s->fetchAll(PDO::FETCH_COLUMN) as $id) $used[(int)$id]=true;
@@ -231,12 +231,12 @@ function rgiApply(PDO $db,int $tour,array $local,array $sources,array $map,array
     $db->beginTransaction();
     try{
         $s=$db->prepare('SELECT '.rgiQ('輪次').','.rgiQ('P1').','.rgiQ('P2').','.rgiQ('勝負').','.rgiQ('備註').','.rgiQ('棋譜').
-            ' FROM '.rgiQ('GAME').' WHERE '.rgiQ('比賽').'=? FOR UPDATE');
+            ' FROM '.rgiQ('UI_GAME').' WHERE '.rgiQ('比賽').'=? FOR UPDATE');
         $s->execute([$tour]);$fresh=[];
         foreach($s->fetchAll(PDO::FETCH_ASSOC) as $g)$fresh[rgiGameKey($g)][]=$g;
-        $check=$db->prepare('SELECT '.rgiQ('比賽').' FROM '.rgiQ('GAME').
+        $check=$db->prepare('SELECT '.rgiQ('比賽').' FROM '.rgiQ('UI_GAME').
             ' WHERE '.rgiQ('棋譜').'=? LIMIT 1 FOR UPDATE');
-        $upd=$db->prepare('UPDATE '.rgiQ('GAME').' SET '.rgiQ('棋譜').'=? WHERE '.rgiQ('比賽').'=? AND '.
+        $upd=$db->prepare('UPDATE '.rgiQ('UI_GAME').' SET '.rgiQ('棋譜').'=? WHERE '.rgiQ('比賽').'=? AND '.
             rgiQ('輪次').'=? AND '.rgiQ('P1').'=? AND '.rgiQ('P2').'=? AND '.
             'TRIM(COALESCE('.rgiQ('棋譜').",''))=''");
         foreach($writes as $key=>$id){

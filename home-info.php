@@ -34,7 +34,7 @@ try {
             END AS url,
             is_pinned AS is_featured,
             sort_order
-        FROM SITE_NOTICE
+        FROM UI_SITE_NOTICE
         WHERE is_visible = 1 AND type = 'TOURNAMENT'
         UNION ALL
         SELECT 'event' AS source, id AS source_id,
@@ -55,7 +55,7 @@ try {
             DATE_FORMAT(notice_date, '%Y-%m-%d') AS info_date,
             title AS content,
             NULLIF(TRIM(url), '') AS url
-        FROM SITE_NOTICE
+        FROM UI_SITE_NOTICE
         WHERE is_visible = 1 AND type IN ('UPDATE', 'NEWS')
         ORDER BY is_pinned DESC, notice_date DESC, sort_order DESC, id DESC
         {$limitSql}
@@ -65,13 +65,13 @@ try {
     $updates = $pdo->query($updateSql)->fetchAll();
 
     $noticeTotal = (int)$pdo->query(
-        "SELECT COUNT(*) FROM SITE_NOTICE WHERE is_visible = 1 AND type = 'TOURNAMENT'"
+        "SELECT COUNT(*) FROM UI_SITE_NOTICE WHERE is_visible = 1 AND type = 'TOURNAMENT'"
     )->fetchColumn();
     $homepageEventsTotal = (int)$pdo->query(
         "SELECT COUNT(*) FROM `renjuorg_Sched`.`events` WHERE show_on_homepage = 1"
     )->fetchColumn();
     $updateTotal = (int)$pdo->query(
-        "SELECT COUNT(*) FROM SITE_NOTICE WHERE is_visible = 1 AND type IN ('UPDATE', 'NEWS')"
+        "SELECT COUNT(*) FROM UI_SITE_NOTICE WHERE is_visible = 1 AND type IN ('UPDATE', 'NEWS')"
     )->fetchColumn();
 
     echo json_encode([

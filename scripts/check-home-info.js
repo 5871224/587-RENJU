@@ -14,7 +14,7 @@ assert.match(page, /id="activity-info-more" hidden/);
 assert.match(page, /id="update-info-more"[^>]*hidden/);
 assert.match(page, /js\/home-info\.js\?v=20261024a/);
 
-assert.match(endpoint, /FROM SITE_NOTICE[\s\S]*?type = 'TOURNAMENT'/, '比賽公告必須保留');
+assert.match(endpoint, /FROM UI_SITE_NOTICE[\s\S]*?type = 'TOURNAMENT'/, '比賽公告必須保留');
 assert.match(endpoint, /FROM `renjuorg_Sched`\.`events`[\s\S]*?WHERE show_on_homepage = 1/, '協會首頁只顯示勾選首頁顯示的賽事');
 assert.doesNotMatch(endpoint, /FROM `renjuorg_Sched`\.`activities`/, '不得再讀取舊活動資料表');
 assert.match(endpoint, /UNION ALL/, '兩種活動共用一個排序查詢');

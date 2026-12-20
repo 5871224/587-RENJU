@@ -19,7 +19,7 @@ function swissInsertChronological(PDO $db, string $table, array $values): void {
         return;
     }
 
-    $tableSql = '`' . str_replace('`', '``', $table) . '`';
+    $tableSql = '`' . str_replace('`', '``', rankUiTable($table)) . '`';
     $stmt = $db->prepare('SELECT MIN(`序號`) FROM ' . $tableSql . ' WHERE `日期`>?');
     $stmt->execute([$date]);
     $nextSequence = $stmt->fetchColumn();

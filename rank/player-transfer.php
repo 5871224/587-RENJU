@@ -32,7 +32,7 @@ function ptPlaceholders(int $count): string
 
 function ptTournament(PDO $db, int $tour): ?array
 {
-    $stmt = $db->prepare('SELECT `賽號`,`賽名` FROM `TOURNAMENT` WHERE `賽號`=? LIMIT 1');
+    $stmt = $db->prepare('SELECT `賽號`,`賽名` FROM `UI_TOURNAMENT` WHERE `賽號`=? LIMIT 1');
     $stmt->execute([$tour]);
     $row = $stmt->fetch(PDO::FETCH_ASSOC);
     return $row ?: null;
@@ -86,7 +86,7 @@ function ptCheck(PDO $db, int $sourceTour, int $targetTour, string $rawNames): a
     if (!$result['target_tournament']) $result['errors'][] = '找不到轉移賽號 ' . $targetTour . '。';
 
     $nameSql = ptPlaceholders(count($names));
-    $stmtPlayers = $db->prepare('SELECT `代號`,`姓名` FROM `PLAYER` WHERE `姓名` IN (' . $nameSql . ') ORDER BY `代號`');
+    $stmtPlayers = $db->prepare('SELECT `代號`,`姓名` FROM `UI_PLAYER` WHERE `姓名` IN (' . $nameSql . ') ORDER BY `代號`');
     $stmtPlayers->execute($names);
     $playersByName = [];
     foreach ($stmtPlayers->fetchAll(PDO::FETCH_ASSOC) as $row) {
@@ -118,9 +118,9 @@ function ptCheck(PDO $db, int $sourceTour, int $targetTour, string $rawNames): a
 
     $stmtGames = $db->prepare(
         'SELECT G.`輪次`,G.`P1`,G.`P2`,G.`勝負`,G.`備註`,P1.`姓名` AS `P1_name`,P2.`姓名` AS `P2_name` ' .
-        'FROM `GAME` G ' .
-        'LEFT JOIN `PLAYER` P1 ON P1.`代號`=G.`P1` ' .
-        'LEFT JOIN `PLAYER` P2 ON P2.`代號`=G.`P2` ' .
+        'FROM `UI_GAME` G ' .
+        'LEFT JOIN `UI_PLAYER` P1 ON P1.`代號`=G.`P1` ' .
+        'LEFT JOIN `UI_PLAYER` P2 ON P2.`代號`=G.`P2` ' .
         'WHERE G.`比賽`=? AND (G.`P1` IN (' . $idSql . ') OR G.`P2` IN (' . $idSql . ')) ' .
         'ORDER BY G.`輪次`,G.`P1`,G.`P2`'
     );
@@ -159,7 +159,7 @@ function ptCheck(PDO $db, int $sourceTour, int $targetTour, string $rawNames): a
 
     foreach ([['RANK', '比賽'], ['DEN', '賽號'], ['SUMMARY', '賽號']] as [$table, $tourColumn]) {
         $stmtCount = $db->prepare(
-            'SELECT COUNT(*) FROM `' . $table . '` WHERE `' . $tourColumn . '`=? AND `代號` IN (' . $idSql . ')'
+            'SELECT COUNT(*) FROM `UI_' . $table . '` WHERE `' . $tourColumn . '`=? AND `代號` IN (' . $idSql . ')'
         );
         $stmtCount->execute(array_merge([$sourceTour], $ids));
         $result['counts'][$table] = (int)$stmtCount->fetchColumn();
@@ -167,7 +167,7 @@ function ptCheck(PDO $db, int $sourceTour, int $targetTour, string $rawNames): a
 
     // RANK 通常以「比賽 + 代號」唯一識別；先擋住會造成主鍵/唯一鍵衝突的情況。
     $stmtTargetRank = $db->prepare(
-        'SELECT R.`代號`,P.`姓名` FROM `RANK` R LEFT JOIN `PLAYER` P ON P.`代號`=R.`代號` ' .
+        'SELECT R.`代號`,P.`姓名` FROM `UI_RANK` R LEFT JOIN `UI_PLAYER` P ON P.`代號`=R.`代號` ' .
         'WHERE R.`比賽`=? AND R.`代號` IN (' . $idSql . ')'
     );
     $stmtTargetRank->execute(array_merge([$targetTour], $ids));
@@ -180,7 +180,7 @@ function ptCheck(PDO $db, int $sourceTour, int $targetTour, string $rawNames): a
     }
 
     $stmtTargetGames = $db->prepare(
-        'SELECT COUNT(*) FROM `GAME` WHERE `比賽`=? AND (`P1` IN (' . $idSql . ') OR `P2` IN (' . $idSql . '))'
+        'SELECT COUNT(*) FROM `UI_GAME` WHERE `比賽`=? AND (`P1` IN (' . $idSql . ') OR `P2` IN (' . $idSql . '))'
     );
     $stmtTargetGames->execute(array_merge([$targetTour], $ids, $ids));
     $targetGames = (int)$stmtTargetGames->fetchColumn();
@@ -210,21 +210,21 @@ function ptTransfer(PDO $db, array $check): array
         $db->beginTransaction();
 
         // 先處理最可能有唯一鍵限制的 RANK；其餘資料在完整檢查通過後再同步搬移。
-        $stmtRank = $db->prepare('UPDATE `RANK` SET `比賽`=? WHERE `比賽`=? AND `代號` IN (' . $idSql . ')');
+        $stmtRank = $db->prepare('UPDATE `UI_RANK` SET `比賽`=? WHERE `比賽`=? AND `代號` IN (' . $idSql . ')');
         $stmtRank->execute(array_merge([$targetTour, $sourceTour], $ids));
         $affected['RANK'] = $stmtRank->rowCount();
 
         $stmtGame = $db->prepare(
-            'UPDATE `GAME` SET `比賽`=? WHERE `比賽`=? AND (`P1` IN (' . $idSql . ') OR `P2` IN (' . $idSql . '))'
+            'UPDATE `UI_GAME` SET `比賽`=? WHERE `比賽`=? AND (`P1` IN (' . $idSql . ') OR `P2` IN (' . $idSql . '))'
         );
         $stmtGame->execute(array_merge([$targetTour, $sourceTour], $ids, $ids));
         $affected['GAME'] = $stmtGame->rowCount();
 
-        $stmtDen = $db->prepare('UPDATE `DEN` SET `賽號`=? WHERE `賽號`=? AND `代號` IN (' . $idSql . ')');
+        $stmtDen = $db->prepare('UPDATE `UI_DEN` SET `賽號`=? WHERE `賽號`=? AND `代號` IN (' . $idSql . ')');
         $stmtDen->execute(array_merge([$targetTour, $sourceTour], $ids));
         $affected['DEN'] = $stmtDen->rowCount();
 
-        $stmtSummary = $db->prepare('UPDATE `SUMMARY` SET `賽號`=? WHERE `賽號`=? AND `代號` IN (' . $idSql . ')');
+        $stmtSummary = $db->prepare('UPDATE `UI_SUMMARY` SET `賽號`=? WHERE `賽號`=? AND `代號` IN (' . $idSql . ')');
         $stmtSummary->execute(array_merge([$targetTour, $sourceTour], $ids));
         $affected['SUMMARY'] = $stmtSummary->rowCount();
 

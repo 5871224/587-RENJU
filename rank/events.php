@@ -34,14 +34,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!hash_equals(eventVersion($event), $version)) throw new RuntimeException('資料已更新，請重新載入。');
         $clean = eventInfoHtml($html);
         if ($id) {
-            $stmt = $MYSQL->prepare('UPDATE TOURNAMENT_EVENT SET 賽標=?,比賽資訊=? WHERE event_id=? AND 賽標=? AND 比賽資訊 <=> ?');
+            $stmt = $MYSQL->prepare('UPDATE UI_TOURNAMENT_EVENT SET 賽標=?,比賽資訊=? WHERE event_id=? AND 賽標=? AND 比賽資訊 <=> ?');
             $stmt->execute([$label, $clean, $id, $event['賽標'], $event['比賽資訊']]);
             if (!$stmt->rowCount() && eventVersion(tournamentEvent($MYSQL, $id)) !== $version) {
                 throw new RuntimeException('資料已更新，請重新載入。');
             }
             syncEventLegacy($MYSQL, $id);
         } else {
-            $MYSQL->prepare('INSERT INTO TOURNAMENT_EVENT (賽標,比賽資訊) VALUES (?,?)')->execute([$label, $clean]);
+            $MYSQL->prepare('INSERT INTO UI_TOURNAMENT_EVENT (賽標,比賽資訊) VALUES (?,?)')->execute([$label, $clean]);
             $id = (int)$MYSQL->lastInsertId();
         }
         header('Location: events.php?id=' . $id . '&saved=1');
@@ -53,8 +53,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $message = $e->getMessage();
     }
 }
-$events = $MYSQL->query('SELECT e.event_id,e.賽標,COUNT(t.賽號) AS groups_count FROM TOURNAMENT_EVENT e
-    LEFT JOIN TOURNAMENT t ON t.event_id=e.event_id GROUP BY e.event_id,e.賽標 ORDER BY e.event_id DESC');
+$events = $MYSQL->query('SELECT e.event_id,e.賽標,COUNT(t.賽號) AS groups_count FROM UI_TOURNAMENT_EVENT e
+    LEFT JOIN UI_TOURNAMENT t ON t.event_id=e.event_id GROUP BY e.event_id,e.賽標 ORDER BY e.event_id DESC');
 ?>
 <!doctype html>
 <html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">

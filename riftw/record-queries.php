@@ -7,7 +7,7 @@
 function recordRateBoards($db, string $today, string $fiveYearsAgo, bool $includeShortRecords = false): array
 {
     $empty = ['score'=>[], 'wins'=>[], 'draws'=>[], 'games'=>[]];
-    $limitStmt = $db->prepare("SELECT MAX(賽號) FROM TOURNAMENT WHERE 結束<=?");
+    $limitStmt = $db->prepare("SELECT MAX(賽號) FROM UI_TOURNAMENT WHERE 結束<=?");
     $limitStmt->execute([$today]);
     $lastTour = (int)$limitStmt->fetchColumn();
     $limitStmt->execute([$fiveYearsAgo]);
@@ -30,11 +30,11 @@ function recordRateBoards($db, string $today, string $fiveYearsAgo, bool $includ
                 FROM (
                     SELECT 代號, MAX(比賽) AS 最近,
                         MAX(CASE WHEN 比賽 <= {$oldTour} THEN 比賽 ELSE NULL END) AS 五年前
-                    FROM `RANK` WHERE 比賽 <= {$lastTour} GROUP BY 代號
+                    FROM `UI_RANK` WHERE 比賽 <= {$lastTour} GROUP BY 代號
                 ) H
-                JOIN `RANK` R ON R.代號=H.代號 AND R.比賽=H.最近
-                JOIN PLAYER P ON P.代號=H.代號 AND P.顯示=1
-                LEFT JOIN `RANK` R5 ON R5.代號=H.代號 AND R5.比賽=H.五年前
+                JOIN `UI_RANK` R ON R.代號=H.代號 AND R.比賽=H.最近
+                JOIN UI_PLAYER P ON P.代號=H.代號 AND P.顯示=1
+                LEFT JOIN `UI_RANK` R5 ON R5.代號=H.代號 AND R5.比賽=H.五年前
                 WHERE H.最近 > {$oldTour}
                   AND R.勝+R.和+R.負-COALESCE(R5.勝,0)-COALESCE(R5.和,0)-COALESCE(R5.負,0) >= {$minimumGames}
             ) S";
@@ -96,15 +96,15 @@ function recordConsecutiveBoards($db): array
             FROM (
                 SELECT G.P1 AS 代號, G.P2 AS 對手, G.比賽, G.輪次, G.勝負,
                        1 AS 方位, T.開始, T.結束
-                FROM GAME G LEFT JOIN TOURNAMENT T ON T.賽號=G.比賽
+                FROM UI_GAME G LEFT JOIN UI_TOURNAMENT T ON T.賽號=G.比賽
                 WHERE COALESCE(G.備註,'') <> '輪空'
                 UNION ALL
                 SELECT G.P2 AS 代號, G.P1 AS 對手, G.比賽, G.輪次, G.勝負,
                        2 AS 方位, T.開始, T.結束
-                FROM GAME G LEFT JOIN TOURNAMENT T ON T.賽號=G.比賽
+                FROM UI_GAME G LEFT JOIN UI_TOURNAMENT T ON T.賽號=G.比賽
                 WHERE COALESCE(G.備註,'') <> '輪空'
             ) X
-            JOIN PLAYER P ON P.代號=X.代號 AND P.顯示=1
+            JOIN UI_PLAYER P ON P.代號=X.代號 AND P.顯示=1
             ORDER BY X.代號, X.比賽, X.輪次, X.對手, X.方位";
     $query = $db->query($sql);
     while ($row = $query->fetch(PDO::FETCH_ASSOC)) {
@@ -263,7 +263,7 @@ function recordDenBoards($db, bool $all = false): array
             LOCATE(SUBSTRING(D.段位,1,1),'初二三四五六七八九') AS 段序,
             CASE WHEN P.生日>0 THEN DATEDIFF(D.日期,P.生日) ELSE NULL END AS 天數,
             CASE WHEN P.生日>0 THEN DATEDIFF(D.日期,P.生日)/365.25 ELSE NULL END AS 年紀
-          FROM DEN D LEFT JOIN PLAYER P ON D.代號=P.代號
+          FROM UI_DEN D LEFT JOIN UI_PLAYER P ON D.代號=P.代號
           WHERE LOCATE(SUBSTRING(D.段位,1,1),'初二三四五六七八九')>0")->fetchAll(PDO::FETCH_ASSOC);
     return ['early'=>($all ? recordDenAll($rows,'early') : recordDenFirstFive($rows,'early')), 'young'=>($all ? recordDenAll($rows,'young') : recordDenFirstFive($rows,'young'))];
 }
@@ -275,9 +275,9 @@ function recordMeijinAgeBoards($db): array
                LEFT(T.賽名,3) AS 屆數,
                DATEDIFF(T.開始,P.生日)/365.25 AS 年紀,
                T.賽名
-            FROM TOURNAMENT T
-            JOIN `RANK` R ON R.比賽=T.賽號
-            JOIN PLAYER P ON R.代號=P.代號
+            FROM UI_TOURNAMENT T
+            JOIN `UI_RANK` R ON R.比賽=T.賽號
+            JOIN UI_PLAYER P ON R.代號=P.代號
             WHERE P.生日>0
               AND (T.賽名 LIKE '%台灣名人賽決賽%'
                    OR T.賽名 LIKE '%台灣名人賽循環圈%'
@@ -321,8 +321,8 @@ function recordDemographicBoards($db): array
     $sql = "SELECT P.性別, P.生日,
                    CASE WHEN P.生日>0 THEN CAST(DATE_FORMAT(P.生日,'%c%d') AS UNSIGNED)
                         ELSE NULL END AS 月日
-            FROM (SELECT DISTINCT 代號 FROM DEN WHERE RIGHT(段位,1)='段') D
-            LEFT JOIN PLAYER P ON D.代號=P.代號";
+            FROM (SELECT DISTINCT 代號 FROM UI_DEN WHERE RIGHT(段位,1)='段') D
+            LEFT JOIN UI_PLAYER P ON D.代號=P.代號";
     $genderCounts = [];
     $zodiacCounts = [];
     $birthdayTotal = 0;

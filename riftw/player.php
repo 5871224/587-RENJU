@@ -31,9 +31,9 @@ require_once __DIR__ . '/rating-display.php';
 $player = $MYSQL->query("SELECT P.姓名,P.顯示,P.國家,P.RIF,ROUND(R.績分,2)'績分',
 IFNULL(S.勝,0) '勝',IFNULL(S.和,0) '和',IFNULL(S.負,0) '負',IFNULL(S.對局,0) '對局',
 ROUND((IFNULL(S.勝,0)+IFNULL(S.和,0)*0.5)*100/NULLIF(IFNULL(S.對局,0),0),2) '勝率',
-ROUND((SELECT MAX(績分) FROM `RANK` WHERE 代號=".$PP."),2) '高分'
-FROM `RANK` `R`
-LEFT OUTER JOIN `PLAYER` `P` ON R.代號=P.代號
+ROUND((SELECT MAX(績分) FROM `UI_RANK` WHERE 代號=".$PP."),2) '高分'
+FROM `UI_RANK` `R`
+LEFT OUTER JOIN `UI_PLAYER` `P` ON R.代號=P.代號
 LEFT OUTER JOIN (
 	SELECT 代號,
 	SUM(結果='勝') AS 勝,
@@ -43,12 +43,12 @@ LEFT OUTER JOIN (
 	FROM (
 		SELECT P1 AS 代號,
 		CASE WHEN 勝負=2 THEN '勝' WHEN 勝負=1 THEN '和' ELSE '負' END AS 結果
-		FROM `GAME`
+		FROM `UI_GAME`
 		WHERE TRIM(COALESCE(備註,''))='' AND P1=".$PP."
 		UNION ALL
 		SELECT P2 AS 代號,
 		CASE WHEN 勝負=0 THEN '勝' WHEN 勝負=1 THEN '和' ELSE '負' END AS 結果
-		FROM `GAME`
+		FROM `UI_GAME`
 		WHERE TRIM(COALESCE(備註,''))='' AND P2=".$PP."
 	) G0
 	GROUP BY 代號
@@ -73,8 +73,8 @@ ECHO "<TR><TH>對局數</TH><TH>勝局</TH><TH>和局</TH><TH>負局</TH><TH>勝
 ECHO "<TR><TD>".$R[0]['對局']."</TD><TD>".$R[0]['勝']."</TD><TD>".$R[0]['和']."</TD><TD>".$R[0]['負']."</TD><TD>".$R[0]['勝率']."%</TD><TD>".$R[0]['績分']."</TD><TD>".$R[0]['高分']."</TD></TR>";
 ECHO "</TABLE><BR/>";
 
-$player = $MYSQL->query("SELECT P.姓名,D.日期,D.原因,D.段位,D.賽號,P.顯示 FROM PLAYER `P`
-LEFT OUTER JOIN `DEN` `D`
+$player = $MYSQL->query("SELECT P.姓名,D.日期,D.原因,D.段位,D.賽號,P.顯示 FROM UI_PLAYER `P`
+LEFT OUTER JOIN `UI_DEN` `D`
 ON P.代號=D.代號
 WHERE P.代號=".$PP." ORDER BY D.日期");
 
@@ -98,15 +98,15 @@ if(count($denRows)>0){
 // SUMMARY 棋手歷程：賽號若確實有該棋手對局就直接使用；
 // 舊資料若誤連到棋手未參加的比賽，改找歷程日期以前最近一場實際參加的比賽。
 $summaryHistory = $MYSQL->query("SELECT S.日期,S.賽號,S.摘要,S.頭銜
-FROM `SUMMARY` `S`
+FROM `UI_SUMMARY` `S`
 WHERE S.代號=".$PP."
 ORDER BY S.日期 ASC,S.序號 ASC");
 $summaryRows = $summaryHistory->fetchAll();
 
 if(count($summaryRows)>0){
 	$playedTournamentStatement = $MYSQL->query("SELECT DISTINCT T.賽號,T.賽名,T.結束
-	FROM `GAME` `G`
-	INNER JOIN `TOURNAMENT` `T` ON G.比賽=T.賽號
+	FROM `UI_GAME` `G`
+	INNER JOIN `UI_TOURNAMENT` `T` ON G.比賽=T.賽號
 	WHERE G.P1=".$PP." OR G.P2=".$PP."
 	ORDER BY T.結束 ASC,T.賽號 ASC");
 	$playedTournaments = $playedTournamentStatement->fetchAll();
@@ -177,8 +177,8 @@ if(count($summaryRows)>0){
 }
 
 $rankHistory = $MYSQL->query("SELECT T.賽名, T.結束, ROUND(R.績分,2) '績分'
-FROM `RANK` `R`
-LEFT OUTER JOIN `TOURNAMENT` `T`
+FROM `UI_RANK` `R`
+LEFT OUTER JOIN `UI_TOURNAMENT` `T`
 ON R.比賽 = T.賽號
 WHERE R.代號=".$PP." AND R.績分 IS NOT NULL
 ORDER BY T.結束 ASC");
@@ -271,13 +271,13 @@ $statement = $MYSQL->query("SELECT T.賽名,G.`輪次`,P.姓名,ROUND(G.對手�
 CASE WHEN TRIM(COALESCE(G.備註,''))<>'' THEN NULL ELSE ROUND(CASE WHEN G.結果='勝' THEN 32*(1-1 / ( 1 + Power(10,G.分差/400))) WHEN G.結果='負' THEN 32*(0-1 / ( 1 + Power(10,G.分差/400))) ELSE 32*(0.5-1 / ( 1 + Power(10,G.分差/400))) END,2) END '增減',
 T.開始,T.結束,G.對手,ROUND(G.自己分,2) '自己分',ROUND(R.績分,2) '績分',T.賽號
 FROM (SELECT `比賽`,`輪次`,`備註`,CASE WHEN P1=".$PP." THEN `P2` ELSE `P1` END '對手',CASE WHEN P1=".$PP." THEN `P1分` ELSE `P2分` END '自己分',CASE WHEN P1=".$PP." THEN `P2分` ELSE `P1分` END '對手績分',CASE WHEN TRIM(COALESCE(備註,''))<>'' THEN 備註 WHEN (P1=".$PP." AND 勝負=2)OR(P2=".$PP." AND 勝負=0) THEN '勝' WHEN (P1=".$PP." AND 勝負=0)OR(P2=".$PP." AND 勝負=2) THEN '負' WHEN 勝負=1 THEN '和' END '結果',CASE WHEN P1=".$PP." THEN `P2分`-`P1分` ELSE `P1分`-`P2分` END '分差'
-FROM `GAME`
+FROM `UI_GAME`
 WHERE P1=".$PP." OR P2=".$PP." ) `G`
-LEFT OUTER JOIN `PLAYER` `P`
+LEFT OUTER JOIN `UI_PLAYER` `P`
 ON G.對手 = P.代號
-LEFT OUTER JOIN `TOURNAMENT` `T`
+LEFT OUTER JOIN `UI_TOURNAMENT` `T`
 ON G.比賽 = T.賽號
-LEFT OUTER JOIN `RANK` `R`
+LEFT OUTER JOIN `UI_RANK` `R`
 ON G.比賽 = R.比賽 AND R.代號=".$PP."
 ORDER BY G.`比賽`,G.`輪次`");
 

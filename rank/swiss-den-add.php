@@ -81,7 +81,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             if ($recordId > 0) {
-                $duplicate = $MYSQL->prepare('SELECT COUNT(*) FROM `DEN` WHERE `賽號`=? AND `代號`=? AND `段位`=? AND `序號`<>?');
+                $duplicate = $MYSQL->prepare('SELECT COUNT(*) FROM `UI_DEN` WHERE `賽號`=? AND `代號`=? AND `段位`=? AND `序號`<>?');
                 $duplicate->execute([$tour, $id, $rank, $recordId]);
                 if ((int)$duplicate->fetchColumn() > 0) {
                     throw new RuntimeException($p['name'] . ' 已有相同段級紀錄。');
@@ -106,10 +106,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if (!$sets) throw new RuntimeException('沒有可修改的段級欄位。');
                 $params[] = $recordId;
                 $params[] = $tour;
-                $stmt = $MYSQL->prepare('UPDATE `DEN` SET ' . implode(',', $sets) . ' WHERE `序號`=? AND `賽號`=? LIMIT 1');
+                $stmt = $MYSQL->prepare('UPDATE `UI_DEN` SET ' . implode(',', $sets) . ' WHERE `序號`=? AND `賽號`=? LIMIT 1');
                 $stmt->execute($params);
                 if ($stmt->rowCount() === 0) {
-                    $check = $MYSQL->prepare('SELECT COUNT(*) FROM `DEN` WHERE `序號`=? AND `賽號`=?');
+                    $check = $MYSQL->prepare('SELECT COUNT(*) FROM `UI_DEN` WHERE `序號`=? AND `賽號`=?');
                     $check->execute([$recordId, $tour]);
                     if ((int)$check->fetchColumn() === 0) throw new RuntimeException('找不到要修改的段級紀錄。');
                 }
@@ -117,7 +117,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 break;
             }
 
-            $duplicate = $MYSQL->prepare('SELECT COUNT(*) FROM `DEN` WHERE `賽號`=? AND `代號`=? AND `段位`=?');
+            $duplicate = $MYSQL->prepare('SELECT COUNT(*) FROM `UI_DEN` WHERE `賽號`=? AND `代號`=? AND `段位`=?');
             $duplicate->execute([$tour, $id, $rank]);
             if ((int)$duplicate->fetchColumn() > 0) continue;
 

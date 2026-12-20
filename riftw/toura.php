@@ -32,20 +32,20 @@
     COALESCE(P.`人數`, 0) AS `人數`,
     COALESCE(GC.`局數`, 0) AS `局數`,
     MIN(T.`賽號`) AS `賽號`
-FROM `TOURNAMENT` T
-JOIN TOURNAMENT_EVENT E ON E.event_id=T.event_id
+FROM `UI_TOURNAMENT` T
+JOIN UI_TOURNAMENT_EVENT E ON E.event_id=T.event_id
 LEFT JOIN (
     SELECT
         T2.event_id,
         COUNT(DISTINCT GP.`棋手`) AS `人數`
-    FROM `TOURNAMENT` T2
+    FROM `UI_TOURNAMENT` T2
     LEFT JOIN (
         SELECT `比賽`, `P1` AS `棋手`
-        FROM `GAME`
+        FROM `UI_GAME`
         WHERE `P1` > 0
         UNION ALL
         SELECT `比賽`, `P2` AS `棋手`
-        FROM `GAME`
+        FROM `UI_GAME`
         WHERE `P2` > 0
     ) GP
         ON GP.`比賽` = T2.`賽號`
@@ -56,8 +56,8 @@ LEFT JOIN (
     SELECT
         T3.event_id,
         COUNT(G.`比賽`) AS `局數`
-    FROM `TOURNAMENT` T3
-    LEFT JOIN `GAME` G
+    FROM `UI_TOURNAMENT` T3
+    LEFT JOIN `UI_GAME` G
         ON G.`比賽` = T3.`賽號`
     GROUP BY T3.event_id
 ) GC

@@ -29,10 +29,10 @@ if ($TT === false || $TT === null) {
 $stmt = $MYSQL->prepare("SELECT T.賽名,G.輪次,ROUND(G.P1分,2) AS P1分,P1.姓名 AS 選手1,
     CASE WHEN G.勝負>1 THEN '>' WHEN G.勝負=1 THEN '=' WHEN G.勝負<1 THEN '<' END AS 結果,
     P2.姓名 AS 選手2,ROUND(G.P2分,2) AS P2分,G.P1,G.P2,T.開始,T.結束,T.棋譜,G.棋譜 AS 對局棋譜
-    FROM GAME G
-    LEFT JOIN PLAYER P1 ON G.P1=P1.代號
-    LEFT JOIN PLAYER P2 ON G.P2=P2.代號
-    LEFT JOIN TOURNAMENT T ON G.比賽=T.賽號
+    FROM UI_GAME G
+    LEFT JOIN UI_PLAYER P1 ON G.P1=P1.代號
+    LEFT JOIN UI_PLAYER P2 ON G.P2=P2.代號
+    LEFT JOIN UI_TOURNAMENT T ON G.比賽=T.賽號
     WHERE G.比賽=?
     ORDER BY G.輪次,G.P1,G.P2");
 $stmt->execute([$TT]);

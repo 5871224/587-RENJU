@@ -149,7 +149,7 @@ try {
 
 <?php elseif ($reviewSection === 'check'):
     $rows=array_values($calculation['rows']??[]);
-    $formalGames=(int)$MYSQL->query("SELECT COUNT(*) FROM `GAME` G JOIN `TOURNAMENT` T ON T.`賽號`=G.`比賽` WHERE T.`等級` BETWEEN 1 AND 6 AND COALESCE(G.`備註`,'')=''")->fetchColumn();
+    $formalGames=(int)$MYSQL->query("SELECT COUNT(*) FROM `UI_GAME` G JOIN `UI_TOURNAMENT` T ON T.`賽號`=G.`比賽` WHERE T.`等級` BETWEEN 1 AND 6 AND COALESCE(G.`備註`,'')=''")->fetchColumn();
     $includedTournaments=count($calculation['tour_summaries']??[]);
     $previousLocalEnd=[];$localChainErrors=0;$externalFallback=[];$ratingMin=null;$ratingMax=null;$latest=[];
     foreach($rows as $row){
@@ -172,7 +172,7 @@ try {
         ['name'=>'最低／最高分','value'=>number_format((float)$ratingMin,2).' / '.number_format((float)$ratingMax,2),'ok'=>$ratingMin!==null&&$ratingMin>0&&$ratingMax<5000,'note'=>'基本範圍檢查'],
     ];
     $allOk=true;foreach($checks as $c)if(!$c['ok']){$allOk=false;break;}
-    $rankCounts=[];foreach($MYSQL->query('SELECT `比賽`,COUNT(*) c FROM `RANK` GROUP BY `比賽`')->fetchAll(PDO::FETCH_ASSOC) as $r)$rankCounts[(int)$r['比賽']]=(int)$r['c'];
+    $rankCounts=[];foreach($MYSQL->query('SELECT `比賽`,COUNT(*) c FROM `UI_RANK` GROUP BY `比賽`')->fetchAll(PDO::FETCH_ASSOC) as $r)$rankCounts[(int)$r['比賽']]=(int)$r['c'];
     $checkRows=[];foreach(($calculation['tour_summaries']??[]) as $t){$t['old_rank_rows']=$rankCounts[(int)$t['tour_id']]??0;$checkRows[]=$t;}
     usort($checkRows,static fn($a,$b)=>(int)$a['tour_id']<=>(int)$b['tour_id']);
     [$checkPageRows,$checkPage,$checkPages,$checkTotal]=rrReviewPage($checkRows,max(1,(int)($_GET['check_page']??1)),$perPage);
@@ -190,7 +190,7 @@ try {
 <?php else:
     $historicalMax=null;foreach(($comparison['rows']??[]) as $item){if($item['rating_diff']===null)continue;if($historicalMax===null||abs((float)$item['rating_diff'])>abs((float)$historicalMax['rating_diff']))$historicalMax=$item;}
     $newLatest=[];foreach(($calculation['rows']??[]) as $item)if((int)$item['display']===1)$newLatest[(int)$item['player_id']]=$item;
-    $oldLatest=[];$stmt=$MYSQL->query("SELECT R.`比賽`,R.`代號`,R.`績分`,R.`勝`,R.`和`,R.`負`,P.`姓名` FROM `RANK` R JOIN (SELECT `代號`,MAX(`比賽`) `最後比賽` FROM `RANK` GROUP BY `代號`) X ON X.`代號`=R.`代號` AND X.`最後比賽`=R.`比賽` JOIN `PLAYER` P ON P.`代號`=R.`代號` WHERE P.`顯示`=1");foreach($stmt->fetchAll(PDO::FETCH_ASSOC) as $item)$oldLatest[(int)$item['代號']]=$item;
+    $oldLatest=[];$stmt=$MYSQL->query("SELECT R.`比賽`,R.`代號`,R.`績分`,R.`勝`,R.`和`,R.`負`,P.`姓名` FROM `UI_RANK` R JOIN (SELECT `代號`,MAX(`比賽`) `最後比賽` FROM `UI_RANK` GROUP BY `代號`) X ON X.`代號`=R.`代號` AND X.`最後比賽`=R.`比賽` JOIN `UI_PLAYER` P ON P.`代號`=R.`代號` WHERE P.`顯示`=1");foreach($stmt->fetchAll(PDO::FETCH_ASSOC) as $item)$oldLatest[(int)$item['代號']]=$item;
     $finalRows=[];$finalSummary=['players'=>0,'changed'=>0,'new_only'=>0,'old_only'=>0,'max_abs_diff'=>0.0];
     $ids=array_values(array_unique(array_merge(array_keys($newLatest),array_keys($oldLatest))));foreach($ids as $pid){$new=$newLatest[$pid]??null;$old=$oldLatest[$pid]??null;$nr=$new!==null?(float)$new['end_rating']:null;$or=$old!==null?(float)$old['績分']:null;$diff=$nr!==null&&$or!==null?$nr-$or:null;$abs=$diff===null?null:abs($diff);if($new!==null&&$old===null)$finalSummary['new_only']++;elseif($new===null&&$old!==null)$finalSummary['old_only']++;elseif($abs!==null&&$abs>0.0001)$finalSummary['changed']++;if($abs!==null)$finalSummary['max_abs_diff']=max($finalSummary['max_abs_diff'],$abs);$finalRows[]=['player_id'=>$pid,'name'=>$new['player_name']??($old['姓名']??(string)$pid),'new_tour'=>$new['tour_id']??null,'new_rating'=>$nr,'new_wins'=>$new['wins']??null,'new_draws'=>$new['draws']??null,'new_losses'=>$new['losses']??null,'old_tour'=>$old['比賽']??null,'old_rating'=>$or,'old_wins'=>$old['勝']??null,'old_draws'=>$old['和']??null,'old_losses'=>$old['負']??null,'diff'=>$diff,'abs_diff'=>$abs];}
     usort($finalRows,static function($a,$b){$aa=$a['abs_diff']??INF;$bb=$b['abs_diff']??INF;return $aa===$bb?strcmp((string)$a['name'],(string)$b['name']):$bb<=>$aa;});$finalSummary['players']=count($finalRows);

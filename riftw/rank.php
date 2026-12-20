@@ -63,14 +63,14 @@
     FROM (
       SELECT G.P1 AS 代號,
         CASE WHEN G.勝負>1 THEN '勝' WHEN G.勝負=1 THEN '和' ELSE '負' END AS 結果
-      FROM `GAME` G
-      INNER JOIN `TOURNAMENT` GT ON GT.賽號=G.比賽
+      FROM `UI_GAME` G
+      INNER JOIN `UI_TOURNAMENT` GT ON GT.賽號=G.比賽
       WHERE G.備註 IS NULL AND G.P1<>0 AND GT.結束<='" . $YY . "'
       UNION ALL
       SELECT G.P2 AS 代號,
         CASE WHEN G.勝負<1 THEN '勝' WHEN G.勝負=1 THEN '和' ELSE '負' END AS 結果
-      FROM `GAME` G
-      INNER JOIN `TOURNAMENT` GT ON GT.賽號=G.比賽
+      FROM `UI_GAME` G
+      INNER JOIN `UI_TOURNAMENT` GT ON GT.賽號=G.比賽
       WHERE G.備註 IS NULL AND G.P2<>0 AND GT.結束<='" . $YY . "'
     ) X
     GROUP BY X.代號
@@ -78,14 +78,14 @@
 
   $statement = $MYSQL->query("SELECT P.姓名,ROUND(R.績分,0) '績分',
 IFNULL(S.勝,0) '勝',IFNULL(S.和,0) '和',IFNULL(S.負,0) '負',IFNULL(S.對局數,0) `對局數`,P.代號,D.段位
-FROM (SELECT 代號 `N`,MAX(比賽) `G` FROM `RANK` WHERE 比賽<=(SELECT MAX(賽號) FROM `TOURNAMENT` WHERE 結束<='" . $YY . "') GROUP BY N) `T`
-LEFT OUTER JOIN `RANK` `R` ON T.N=R.代號 AND T.G=R.比賽
-LEFT OUTER JOIN PLAYER `P` ON T.N=P.代號
+FROM (SELECT 代號 `N`,MAX(比賽) `G` FROM `UI_RANK` WHERE 比賽<=(SELECT MAX(賽號) FROM `UI_TOURNAMENT` WHERE 結束<='" . $YY . "') GROUP BY N) `T`
+LEFT OUTER JOIN `UI_RANK` `R` ON T.N=R.代號 AND T.G=R.比賽
+LEFT OUTER JOIN UI_PLAYER `P` ON T.N=P.代號
 LEFT OUTER JOIN " . $gameStats . " ON S.代號=R.代號
-LEFT OUTER JOIN (SELECT A.* FROM `DEN` `A` RIGHT OUTER JOIN (SELECT 代號,MAX(`序號`)'序號' FROM `DEN` WHERE 日期<='" . $YY . "' GROUP BY 代號)`B` ON A.序號=B.序號 AND A.代號=B.代號)`D` ON P.代號=D.代號
+LEFT OUTER JOIN (SELECT A.* FROM `UI_DEN` `A` RIGHT OUTER JOIN (SELECT 代號,MAX(`序號`)'序號' FROM `UI_DEN` WHERE 日期<='" . $YY . "' GROUP BY 代號)`B` ON A.序號=B.序號 AND A.代號=B.代號)`D` ON P.代號=D.代號
 WHERE P.顯示=1
 AND IFNULL(S.對局數,0)>=15
-AND T.G>IFNULL((SELECT MAX(賽號) FROM `TOURNAMENT` WHERE 結束<='" . $Y5 . "'),0)
+AND T.G>IFNULL((SELECT MAX(賽號) FROM `UI_TOURNAMENT` WHERE 結束<='" . $Y5 . "'),0)
 ORDER BY R.績分 DESC");
 
   echo "<H2 class='rank-heading'>台灣排名 <input type='button' id='datepicker' value='" . $YY . "' aria-label='選擇排名日期'></H2><a href='rankrule.php'>計算方式</a><BR />";
@@ -100,14 +100,14 @@ ORDER BY R.績分 DESC");
 
   $statement = $MYSQL->query("SELECT P.姓名,ROUND(R.績分,0) '績分',
 IFNULL(S.勝,0) '勝',IFNULL(S.和,0) '和',IFNULL(S.負,0) '負',IFNULL(S.對局數,0) `對局數`,P.代號,D.段位
-FROM (SELECT 代號 `N`,MAX(比賽) `G` FROM `RANK` WHERE 比賽<=(SELECT MAX(賽號) FROM `TOURNAMENT` WHERE 結束<='" . $YY . "') GROUP BY N) `T`
-LEFT OUTER JOIN `RANK` `R` ON T.N=R.代號 AND T.G=R.比賽
-LEFT OUTER JOIN PLAYER `P` ON T.N=P.代號
+FROM (SELECT 代號 `N`,MAX(比賽) `G` FROM `UI_RANK` WHERE 比賽<=(SELECT MAX(賽號) FROM `UI_TOURNAMENT` WHERE 結束<='" . $YY . "') GROUP BY N) `T`
+LEFT OUTER JOIN `UI_RANK` `R` ON T.N=R.代號 AND T.G=R.比賽
+LEFT OUTER JOIN UI_PLAYER `P` ON T.N=P.代號
 LEFT OUTER JOIN " . $gameStats . " ON S.代號=R.代號
-LEFT OUTER JOIN (SELECT A.* FROM `DEN` `A` RIGHT OUTER JOIN (SELECT 代號,MAX(`序號`)'序號' FROM `DEN` WHERE 日期<='" . $YY . "' GROUP BY 代號)`B` ON A.序號=B.序號 AND A.代號=B.代號)`D` ON P.代號=D.代號
+LEFT OUTER JOIN (SELECT A.* FROM `UI_DEN` `A` RIGHT OUTER JOIN (SELECT 代號,MAX(`序號`)'序號' FROM `UI_DEN` WHERE 日期<='" . $YY . "' GROUP BY 代號)`B` ON A.序號=B.序號 AND A.代號=B.代號)`D` ON P.代號=D.代號
 WHERE P.顯示=1
 AND IFNULL(S.對局數,0)<15
-AND T.G>IFNULL((SELECT MAX(賽號) FROM `TOURNAMENT` WHERE 結束<='" . $Y5 . "'),0)
+AND T.G>IFNULL((SELECT MAX(賽號) FROM `UI_TOURNAMENT` WHERE 結束<='" . $Y5 . "'),0)
 ORDER BY R.績分 DESC");
 
   echo "<BR/><H2>對局數未滿15局</H2>";
@@ -120,12 +120,12 @@ ORDER BY R.績分 DESC");
 
   $statement = $MYSQL->query("SELECT P.姓名,ROUND(R.績分,0) '績分',
 IFNULL(S.勝,0) '勝',IFNULL(S.和,0) '和',IFNULL(S.負,0) '負',IFNULL(S.對局數,0) `對局數`,P.代號,D.段位
-FROM (SELECT 代號 `N`,MAX(比賽) `G` FROM `RANK` WHERE 比賽<=(SELECT MAX(賽號) FROM `TOURNAMENT` WHERE 結束<='" . $YY . "') GROUP BY N) `T`
-LEFT OUTER JOIN `RANK` `R` ON T.N=R.代號 AND T.G=R.比賽
-LEFT OUTER JOIN PLAYER `P` ON T.N=P.代號
+FROM (SELECT 代號 `N`,MAX(比賽) `G` FROM `UI_RANK` WHERE 比賽<=(SELECT MAX(賽號) FROM `UI_TOURNAMENT` WHERE 結束<='" . $YY . "') GROUP BY N) `T`
+LEFT OUTER JOIN `UI_RANK` `R` ON T.N=R.代號 AND T.G=R.比賽
+LEFT OUTER JOIN UI_PLAYER `P` ON T.N=P.代號
 LEFT OUTER JOIN " . $gameStats . " ON S.代號=R.代號
-LEFT OUTER JOIN (SELECT A.* FROM `DEN` `A` RIGHT OUTER JOIN (SELECT 代號,MAX(`序號`)'序號' FROM `DEN` WHERE 日期<='" . $YY . "' GROUP BY 代號)`B` ON A.序號=B.序號 AND A.代號=B.代號)`D` ON P.代號=D.代號
-WHERE P.顯示=1 AND T.G<=IFNULL((SELECT MAX(賽號) FROM `TOURNAMENT` WHERE 結束<='" . $Y5 . "'),0)
+LEFT OUTER JOIN (SELECT A.* FROM `UI_DEN` `A` RIGHT OUTER JOIN (SELECT 代號,MAX(`序號`)'序號' FROM `UI_DEN` WHERE 日期<='" . $YY . "' GROUP BY 代號)`B` ON A.序號=B.序號 AND A.代號=B.代號)`D` ON P.代號=D.代號
+WHERE P.顯示=1 AND T.G<=IFNULL((SELECT MAX(賽號) FROM `UI_TOURNAMENT` WHERE 結束<='" . $Y5 . "'),0)
 ORDER BY R.績分 DESC");
 
   echo "<BR/><H2>五年未參賽棋手</H2>";

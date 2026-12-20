@@ -69,7 +69,7 @@ function swissLoadRenjuGameMap(PDO $db, array $games): array {
 
     $ids = array_keys($tourIds);
     $ph = implode(',', array_fill(0, count($ids), '?'));
-    $stmt = $db->prepare("SELECT `比賽`,`輪次`,`P1`,`P2`,`棋譜` FROM `GAME` WHERE `比賽` IN ($ph) AND TRIM(COALESCE(`棋譜`,''))<>'' ORDER BY `比賽`,`輪次`,`P1`,`P2`");
+    $stmt = $db->prepare("SELECT `比賽`,`輪次`,`P1`,`P2`,`棋譜` FROM `UI_GAME` WHERE `比賽` IN ($ph) AND TRIM(COALESCE(`棋譜`,''))<>'' ORDER BY `比賽`,`輪次`,`P1`,`P2`");
     $stmt->execute($ids);
 
     $map = [];

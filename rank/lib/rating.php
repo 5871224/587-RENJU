@@ -138,7 +138,7 @@ function rrRenjuNetRatingAt(
 function rrRecalculateHistory(PDO $db): array
 {
     $players = [];
-    $stmtPlayers = $db->query('SELECT `代號`,`姓名`,`顯示`,`ID`,`RIF`,`國家` FROM `PLAYER`');
+    $stmtPlayers = $db->query('SELECT `代號`,`姓名`,`顯示`,`ID`,`RIF`,`國家` FROM `UI_PLAYER`');
     foreach ($stmtPlayers->fetchAll(PDO::FETCH_ASSOC) as $row) {
         $players[(int)$row['代號']] = $row;
     }
@@ -153,10 +153,10 @@ function rrRecalculateHistory(PDO $db): array
     $tournaments = [];
     $stmtTours = $db->query(
         "SELECT T.`賽號`,T.`賽名`,T.`開始`,T.`結束`,T.`等級`\n" .
-        "FROM `TOURNAMENT` T\n" .
+        "FROM `UI_TOURNAMENT` T\n" .
         "WHERE T.`等級` BETWEEN 1 AND 6\n" .
         "  AND EXISTS (\n" .
-        "      SELECT 1 FROM `GAME` G\n" .
+        "      SELECT 1 FROM `UI_GAME` G\n" .
         "      WHERE G.`比賽`=T.`賽號`\n" .
         "        AND COALESCE(G.`備註`,'')=''\n" .
         "  )\n" .
@@ -173,8 +173,8 @@ function rrRecalculateHistory(PDO $db): array
     if ($tournaments) {
         $stmtGames = $db->query(
             "SELECT G.`比賽`,G.`輪次`,G.`P1`,G.`P2`,G.`勝負`,G.`P1分`,G.`P2分`\n" .
-            "FROM `GAME` G\n" .
-            "JOIN `TOURNAMENT` T ON T.`賽號`=G.`比賽`\n" .
+            "FROM `UI_GAME` G\n" .
+            "JOIN `UI_TOURNAMENT` T ON T.`賽號`=G.`比賽`\n" .
             "WHERE T.`等級` BETWEEN 1 AND 6\n" .
             "  AND COALESCE(G.`備註`,'')=''\n" .
             "ORDER BY G.`比賽`,G.`輪次`,G.`P1`,G.`P2`"
@@ -410,7 +410,7 @@ function rrRecalculateHistory(PDO $db): array
 function rrCompareWithCurrent(PDO $db, array $calculation): array
 {
     $current = [];
-    $stmt = $db->query('SELECT `比賽`,`代號`,`績分`,`勝`,`和`,`負` FROM `RANK`');
+    $stmt = $db->query('SELECT `比賽`,`代號`,`績分`,`勝`,`和`,`負` FROM `UI_RANK`');
     foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
         $key = (int)$row['比賽'] . ':' . (int)$row['代號'];
         $current[$key] = [
@@ -548,6 +548,12 @@ function rrRebuildRankTable(PDO $db, array $calculation): array
     $starts = rrGameStartRatings($calculation);
     if (count($starts) !== count($computed)) throw new RuntimeException('GAME 起始分資料筆數不完整。');
 
+    // 重建會直接交換實體表，在欄位遷移完成前禁止執行。
+    if (!$db->query("SHOW COLUMNS FROM `GAME` LIKE 'player1_start_rating'")->fetchColumn() ||
+        !$db->query("SHOW COLUMNS FROM `RANK` LIKE 'total_wins'")->fetchColumn()) {
+        throw new RuntimeException('資料庫欄位遷移尚未完成，請稍後再重建排名。');
+    }
+
     $rankNew = 'RANK_REBUILD_NEW';
     $rankBackup = 'RANK_REBUILD_BACKUP';
     $rankFailed = 'RANK_REBUILD_FAILED';
@@ -572,14 +578,14 @@ function rrRebuildRankTable(PDO $db, array $calculation): array
         }
         $db->exec('CREATE TABLE ' . rrRebuildQuote($rankNew) . ' LIKE `RANK`');
         $db->exec('CREATE TABLE ' . rrRebuildQuote($gameNew) . ' LIKE `GAME`');
-        $originalGameRows = (int)$db->query('SELECT COUNT(*) FROM `GAME`')->fetchColumn();
-        $db->exec('INSERT INTO ' . rrRebuildQuote($gameNew) . ' SELECT * FROM `GAME`');
+        $originalGameRows = (int)$db->query('SELECT COUNT(*) FROM `UI_GAME`')->fetchColumn();
+        $db->exec('INSERT INTO ' . rrRebuildQuote($gameNew) . ' SELECT * FROM `UI_GAME`');
         if ((int)$db->query('SELECT COUNT(*) FROM ' . rrRebuildQuote($gameNew))->fetchColumn() !== $originalGameRows) {
             throw new RuntimeException('GAME 暫存資料筆數驗證失敗。');
         }
         $db->exec('CREATE TABLE ' . rrRebuildQuote($scoreNew) .
-            ' (`比賽` INT NOT NULL,`代號` INT NOT NULL,`起始分` DOUBLE NOT NULL,' .
-            ' PRIMARY KEY (`比賽`,`代號`)) ENGINE=MyISAM');
+            ' (`tournament_id` INT NOT NULL,`player_id` INT NOT NULL,`start_rating` DOUBLE NOT NULL,' .
+            ' PRIMARY KEY (`tournament_id`,`player_id`)) ENGINE=MyISAM');
         foreach (array_chunk(array_values($starts), 300) as $chunk) {
             $values = [];
             $params = [];
@@ -588,7 +594,7 @@ function rrRebuildRankTable(PDO $db, array $calculation): array
                 array_push($params, $start['tour'], $start['player'], $start['rating']);
             }
             $stmt = $db->prepare('INSERT INTO ' . rrRebuildQuote($scoreNew) .
-                ' (`比賽`,`代號`,`起始分`) VALUES ' . implode(',', $values));
+                ' (`tournament_id`,`player_id`,`start_rating`) VALUES ' . implode(',', $values));
             $stmt->execute($params);
         }
         if ((int)$db->query('SELECT COUNT(*) FROM ' . rrRebuildQuote($scoreNew))->fetchColumn() !== count($starts)) {
@@ -598,12 +604,12 @@ function rrRebuildRankTable(PDO $db, array $calculation): array
         // 正式對局全部必須能取得兩位棋士的起始績分，避免部分更新。
         $eligible = "T.`等級` BETWEEN 1 AND 6 AND COALESCE(G.`備註`,'')='' AND G.`P1`>0 AND G.`P2`>0";
         $expectedGames = (int)$db->query(
-            'SELECT COUNT(*) FROM `GAME` G JOIN `TOURNAMENT` T ON T.`賽號`=G.`比賽` WHERE ' . $eligible
+            'SELECT COUNT(*) FROM `UI_GAME` G JOIN `UI_TOURNAMENT` T ON T.`賽號`=G.`比賽` WHERE ' . $eligible
         )->fetchColumn();
         $scoreJoins = ' FROM ' . rrRebuildQuote($gameNew) . ' G' .
-            ' JOIN ' . rrRebuildQuote($scoreNew) . ' A ON A.`比賽`=G.`比賽` AND A.`代號`=G.`P1`' .
-            ' JOIN ' . rrRebuildQuote($scoreNew) . ' B ON B.`比賽`=G.`比賽` AND B.`代號`=G.`P2`';
-        $scoreWhere = " WHERE COALESCE(G.`備註`,'')=''";
+            ' JOIN ' . rrRebuildQuote($scoreNew) . ' A ON A.`tournament_id`=G.`tournament_id` AND A.`player_id`=G.`player1_id`' .
+            ' JOIN ' . rrRebuildQuote($scoreNew) . ' B ON B.`tournament_id`=G.`tournament_id` AND B.`player_id`=G.`player2_id`';
+        $scoreWhere = " WHERE COALESCE(G.`remarks`,'')=''";
         $pairedGames = (int)$db->query('SELECT COUNT(*)' . $scoreJoins . $scoreWhere)->fetchColumn();
         if ($expectedGames !== $pairedGames) {
             throw new RuntimeException('有正式對局缺少起始分數：預期 ' . $expectedGames .
@@ -611,20 +617,20 @@ function rrRebuildRankTable(PDO $db, array $calculation): array
         }
         $db->exec(
             'UPDATE ' . rrRebuildQuote($gameNew) . ' G' .
-            ' JOIN ' . rrRebuildQuote($scoreNew) . ' A ON A.`比賽`=G.`比賽` AND A.`代號`=G.`P1`' .
-            ' JOIN ' . rrRebuildQuote($scoreNew) . ' B ON B.`比賽`=G.`比賽` AND B.`代號`=G.`P2`' .
-            ' SET G.`P1分`=A.`起始分`,G.`P2分`=B.`起始分`' .
+            ' JOIN ' . rrRebuildQuote($scoreNew) . ' A ON A.`tournament_id`=G.`tournament_id` AND A.`player_id`=G.`player1_id`' .
+            ' JOIN ' . rrRebuildQuote($scoreNew) . ' B ON B.`tournament_id`=G.`tournament_id` AND B.`player_id`=G.`player2_id`' .
+            ' SET G.`player1_start_rating`=A.`start_rating`,G.`player2_start_rating`=B.`start_rating`' .
             $scoreWhere
         );
 
         $verifyScores = static function (string $table) use ($db,$scoreNew,$expectedGames): void {
             $joins = ' FROM ' . rrRebuildQuote($table) . ' G' .
-                ' JOIN ' . rrRebuildQuote($scoreNew) . ' A ON A.`比賽`=G.`比賽` AND A.`代號`=G.`P1`' .
-                ' JOIN ' . rrRebuildQuote($scoreNew) . ' B ON B.`比賽`=G.`比賽` AND B.`代號`=G.`P2`';
-            $where = " WHERE COALESCE(G.`備註`,'')=''";
+                ' JOIN ' . rrRebuildQuote($scoreNew) . ' A ON A.`tournament_id`=G.`tournament_id` AND A.`player_id`=G.`player1_id`' .
+                ' JOIN ' . rrRebuildQuote($scoreNew) . ' B ON B.`tournament_id`=G.`tournament_id` AND B.`player_id`=G.`player2_id`';
+            $where = " WHERE COALESCE(G.`remarks`,'')=''";
             $actual = (int)$db->query('SELECT COUNT(*)' . $joins . $where)->fetchColumn();
             $wrong = (int)$db->query('SELECT COUNT(*)' . $joins . $where .
-                ' AND (ABS(G.`P1分`-A.`起始分`)>0.00001 OR ABS(G.`P2分`-B.`起始分`)>0.00001)'
+                ' AND (ABS(G.`player1_start_rating`-A.`start_rating`)>0.00001 OR ABS(G.`player2_start_rating`-B.`start_rating`)>0.00001)'
             )->fetchColumn();
             if ($actual !== $expectedGames || $wrong) {
                 throw new RuntimeException('GAME 起始分數驗證失敗：局數 ' . $actual .
@@ -642,13 +648,13 @@ function rrRebuildRankTable(PDO $db, array $calculation): array
                     (int)$row['wins'],(int)$row['draws'],(int)$row['losses']);
             }
             $stmt = $db->prepare('INSERT INTO ' . rrRebuildQuote($rankNew) .
-                ' (`比賽`,`代號`,`績分`,`勝`,`和`,`負`) VALUES ' . implode(',', $values));
+                ' (`tournament_id`,`player_id`,`rating`,`total_wins`,`total_draws`,`total_losses`) VALUES ' . implode(',', $values));
             $stmt->execute($params);
         }
         if ((int)$db->query('SELECT COUNT(*) FROM ' . rrRebuildQuote($rankNew))->fetchColumn() !== count($computed)) {
             throw new RuntimeException('RANK 暫存資料筆數驗證失敗。');
         }
-        if ((int)$db->query('SELECT COUNT(*) FROM `GAME`')->fetchColumn() !== $originalGameRows) {
+        if ((int)$db->query('SELECT COUNT(*) FROM `UI_GAME`')->fetchColumn() !== $originalGameRows) {
             throw new RuntimeException('重算期間 GAME 筆數異動，取消更新以免漏掉對局。');
         }
 
@@ -673,7 +679,7 @@ function rrRebuildRankTable(PDO $db, array $calculation): array
             throw new RuntimeException('新 RANK 驗證失敗，還原 RANK 與 GAME。');
         }
         $verifyScores('GAME');
-        if ((int)$db->query('SELECT COUNT(*) FROM `GAME`')->fetchColumn() !== $originalGameRows) {
+        if ((int)$db->query('SELECT COUNT(*) FROM `UI_GAME`')->fetchColumn() !== $originalGameRows) {
             throw new RuntimeException('新 GAME 全表局數驗證失敗，還原 RANK 與 GAME。');
         }
         $db->exec('DROP TABLE IF EXISTS ' . rrRebuildQuote($scoreNew));

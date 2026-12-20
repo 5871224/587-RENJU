@@ -1,7 +1,7 @@
 <?php
 function tournamentEvent(PDO $db, int $id): array
 {
-    $stmt = $db->prepare('SELECT event_id, 賽標, 比賽資訊 FROM TOURNAMENT_EVENT WHERE event_id=?');
+    $stmt = $db->prepare('SELECT event_id, 賽標, 比賽資訊 FROM UI_TOURNAMENT_EVENT WHERE event_id=?');
     $stmt->execute([$id]);
     $event = $stmt->fetch(PDO::FETCH_ASSOC);
     if (!$event) throw new RuntimeException('請選擇有效的賽事。');
@@ -21,9 +21,9 @@ function eventInfoHtml(string $input): ?string
 function syncEventLegacy(PDO $db, int $id): void
 {
     $event = tournamentEvent($db, $id);
-    $first = $db->prepare('SELECT MIN(賽號) FROM TOURNAMENT WHERE event_id=?');
+    $first = $db->prepare('SELECT MIN(賽號) FROM UI_TOURNAMENT WHERE event_id=?');
     $first->execute([$id]);
-    $db->prepare('UPDATE TOURNAMENT SET 賽標=?, 比賽資訊=CASE WHEN 賽號=? THEN ? ELSE NULL END WHERE event_id=?')
+    $db->prepare('UPDATE UI_TOURNAMENT SET 賽標=?, 比賽資訊=CASE WHEN 賽號=? THEN ? ELSE NULL END WHERE event_id=?')
         ->execute([$event['賽標'], $first->fetchColumn(), $event['比賽資訊'], $id]);
 }
 
@@ -32,7 +32,7 @@ function loadTournamentInfo(PDO $db, array &$rows): void
     if (!$rows) return;
     $ids = array_unique(array_column($rows, 'event_id'));
     $in = implode(',', array_fill(0, count($ids), '?'));
-    $stmt = $db->prepare("SELECT event_id, 比賽資訊 FROM TOURNAMENT_EVENT WHERE event_id IN ($in)");
+    $stmt = $db->prepare("SELECT event_id, 比賽資訊 FROM UI_TOURNAMENT_EVENT WHERE event_id IN ($in)");
     $stmt->execute(array_values($ids));
     $shared = $stmt->fetchAll(PDO::FETCH_KEY_PAIR);
     foreach ($rows as &$row) {
@@ -44,7 +44,7 @@ function tournamentInfoChange(PDO $db, array $fields, array $original, bool $del
 {
     $oldId = null;
     if ($original) {
-        $stmt = $db->prepare('SELECT event_id FROM TOURNAMENT WHERE 賽號=?');
+        $stmt = $db->prepare('SELECT event_id FROM UI_TOURNAMENT WHERE 賽號=?');
         $stmt->execute([$original['賽號']]);
         $oldId = (int)$stmt->fetchColumn();
         if (!$oldId || $oldId !== (int)($original['event_id'] ?? 0)) {
@@ -72,7 +72,7 @@ function saveTournamentInfo(PDO $db, array $change): void
     $event = $change['event'];
     $id = $event ? (int)$event['event_id'] : null;
     if ($change['changed']) {
-        $stmt = $db->prepare('UPDATE TOURNAMENT_EVENT SET 比賽資訊=? WHERE event_id=? AND 比賽資訊 <=> ?');
+        $stmt = $db->prepare('UPDATE UI_TOURNAMENT_EVENT SET 比賽資訊=? WHERE event_id=? AND 比賽資訊 <=> ?');
         $stmt->execute([$change['html'], $id, $event['比賽資訊']]);
         if (!$stmt->rowCount() && tournamentEvent($db, $id)['比賽資訊'] !== $change['html']) {
             throw new RuntimeException('組別已儲存，但共用資訊已被更新。請重新核對。');
