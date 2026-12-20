@@ -215,7 +215,7 @@ function recordDenFirstFive(array $rows, string $mode): array
             }
         }
         foreach ($group as $record) {
-            if ($record['姓名'] !== null) $counts[$grade][$record['姓名']] = true;
+            $counts[$grade][$record['代號']] = true;
         }
     }
     return $out;
@@ -263,7 +263,7 @@ function recordDenBoards($db, bool $all = false): array
             LOCATE(SUBSTRING(D.段位,1,1),'初二三四五六七八九') AS 段序,
             CASE WHEN P.生日>0 THEN DATEDIFF(D.日期,P.生日) ELSE NULL END AS 天數,
             CASE WHEN P.生日>0 THEN DATEDIFF(D.日期,P.生日)/365.25 ELSE NULL END AS 年紀
-          FROM UI_DEN D LEFT JOIN UI_PLAYER P ON D.代號=P.代號
+          FROM UI_DEN_DETAIL D LEFT JOIN UI_PLAYER P ON D.代號=P.代號
           WHERE LOCATE(SUBSTRING(D.段位,1,1),'初二三四五六七八九')>0")->fetchAll(PDO::FETCH_ASSOC);
     return ['early'=>($all ? recordDenAll($rows,'early') : recordDenFirstFive($rows,'early')), 'young'=>($all ? recordDenAll($rows,'young') : recordDenFirstFive($rows,'young'))];
 }
@@ -321,7 +321,7 @@ function recordDemographicBoards($db): array
     $sql = "SELECT P.性別, P.生日,
                    CASE WHEN P.生日>0 THEN CAST(DATE_FORMAT(P.生日,'%c%d') AS UNSIGNED)
                         ELSE NULL END AS 月日
-            FROM (SELECT DISTINCT 代號 FROM UI_DEN WHERE RIGHT(段位,1)='段') D
+            FROM (SELECT DISTINCT 代號 FROM UI_DEN_DETAIL WHERE RIGHT(段位,1)='段') D
             LEFT JOIN UI_PLAYER P ON D.代號=P.代號";
     $genderCounts = [];
     $zodiacCounts = [];

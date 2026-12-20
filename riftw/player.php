@@ -74,7 +74,7 @@ ECHO "<TR><TD>".$R[0]['對局']."</TD><TD>".$R[0]['勝']."</TD><TD>".$R[0]['和'
 ECHO "</TABLE><BR/>";
 
 $player = $MYSQL->query("SELECT P.姓名,D.日期,D.原因,D.段位,D.賽號,P.顯示 FROM UI_PLAYER `P`
-LEFT OUTER JOIN `UI_DEN` `D`
+LEFT OUTER JOIN `UI_DEN_DETAIL` `D`
 ON P.代號=D.代號
 WHERE P.代號=".$PP." ORDER BY D.日期");
 
@@ -90,31 +90,23 @@ if(count($denRows)>0){
 	ECHO "<TR><TH colspan='3'>升段歷程</TH></TR>";
 	ECHO "<TR><TH>日期</TH><TH>升段原因</TH><TH>段級</TH></TR>";
 	foreach($denRows as $row1){
-		ECHO "<TR><TD>".$row1['日期']."</TD><TD><a href='tourb.php?TOUR=".$row1['賽號']."'>".$row1['原因']."</a></TD><TD>".$row1['段位']."</TD></TR>";
+        $reason = htmlspecialchars((string)$row1['原因'], ENT_QUOTES, 'UTF-8');
+        $tourId = (int)$row1['賽號'];
+        if ($tourId > 0) $reason = "<a href='tourb.php?TOUR=".$tourId."'>".$reason."</a>";
+        echo "<TR><TD>".$row1['日期']."</TD><TD>".$reason."</TD><TD>".$row1['段位']."</TD></TR>";
 	}
 	ECHO "</TABLE><BR/>";
 }
 
-// SUMMARY 棋手歷程：賽號若確實有該棋手對局就直接使用；
-// 舊資料若誤連到棋手未參加的比賽，改找歷程日期以前最近一場實際參加的比賽。
-$summaryHistory = $MYSQL->query("SELECT S.日期,S.賽號,S.摘要,S.頭銜
-FROM `UI_SUMMARY` `S`
+// 歷程可以沒有參賽紀錄，只連結實際登錄的比賽組別。
+$summaryHistory = $MYSQL->query("SELECT S.日期,T.賽號,T.賽名,S.摘要,S.頭銜
+    FROM UI_SUMMARY_DETAIL S
+    LEFT JOIN UI_TOURNAMENT T ON T.賽號=S.賽號
 WHERE S.代號=".$PP."
 ORDER BY S.日期 ASC,S.序號 ASC");
 $summaryRows = $summaryHistory->fetchAll();
 
 if(count($summaryRows)>0){
-	$playedTournamentStatement = $MYSQL->query("SELECT DISTINCT T.賽號,T.賽名,T.結束
-FROM TOURNAMENT_ENTRY G
-INNER JOIN `UI_TOURNAMENT` `T` ON G.tournament_id=T.賽號
-WHERE G.player_id=".$PP."
-	ORDER BY T.結束 ASC,T.賽號 ASC");
-	$playedTournaments = $playedTournamentStatement->fetchAll();
-	$playedTournamentById = array();
-	foreach($playedTournaments as $playedTournament){
-		$playedTournamentById[(int)$playedTournament['賽號']] = $playedTournament;
-	}
-
 	$hasSummaryTitle = false;
 	foreach($summaryRows as $summaryRow){
 		if(trim((string)($summaryRow['頭銜'] ?? '')) !== ''){
@@ -137,25 +129,9 @@ WHERE G.player_id=".$PP."
 		$summaryDate = $summaryDateRaw !== '' ? htmlspecialchars($summaryDateRaw, ENT_QUOTES, 'UTF-8') : '';
 		$summaryText = htmlspecialchars((string)$summaryRow['摘要'], ENT_QUOTES, 'UTF-8');
 		$summaryTitle = htmlspecialchars((string)($summaryRow['頭銜'] ?? ''), ENT_QUOTES, 'UTF-8');
-		$displayTournament = null;
-		$summaryTournamentId = !empty($summaryRow['賽號']) ? (int)$summaryRow['賽號'] : 0;
-
-		if($summaryTournamentId>0 && isset($playedTournamentById[$summaryTournamentId])){
-			$displayTournament = $playedTournamentById[$summaryTournamentId];
-		}elseif($summaryTournamentId>0 && $summaryDateRaw!==''){
-			foreach($playedTournaments as $candidateTournament){
-				$candidateEnd = (string)($candidateTournament['結束'] ?? '');
-				if($candidateEnd!=='' && $candidateEnd <= $summaryDateRaw){
-					$displayTournament = $candidateTournament;
-				}else{
-					break;
-				}
-			}
-		}
-
-		if($displayTournament){
-			$tournamentId = (int)$displayTournament['賽號'];
-			$tournamentName = htmlspecialchars((string)$displayTournament['賽名'], ENT_QUOTES, 'UTF-8');
+        $tournamentId = (int)$summaryRow['賽號'];
+        if ($tournamentId > 0) {
+            $tournamentName = htmlspecialchars((string)$summaryRow['賽名'], ENT_QUOTES, 'UTF-8');
 			$tournamentText = "<a href='tourb.php?TOUR=".$tournamentId."'>".$tournamentName."</a>";
 		}else{
 			$tournamentText = "";

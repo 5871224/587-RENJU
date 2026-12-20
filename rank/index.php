@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/login.php';
 require_once __DIR__ . '/tournament-info.php';
+require_once __DIR__ . '/history-fields.php';
 require_once __DIR__ . '/swiss-lib.php';
 require_once __DIR__ . '/swiss-sequence.php';
 require_once __DIR__ . '/action-icons.php';
@@ -101,6 +102,7 @@ function siteNoticeFieldOptions(string $column): ?array {
     return $options[$column] ?? null;
 }
 function siteContentFieldOptions(string $table, string $column): ?array {
+    if ($table === 'DEN' && $column === '段位') return $GLOBALS['gradeOptions'];
     if ($table === 'TOURNAMENT' && $column === 'event_id') return $GLOBALS['eventOptions'];
     if ($table === 'SITE_NOTICE') return siteNoticeFieldOptions($column);
     if ($column === 'is_visible' && in_array($table, ['SITE_RESOURCE', 'SITE_RULE_ITEM'], true)) return ['1'=>'顯示','0'=>'隱藏'];
@@ -122,6 +124,11 @@ function siteContentNormalizeField(string $table, string $column, $value) {
 }
 function adminCellValue(string $table, string $column, $value): string {
     if ($table === 'GAME' && $column === '對局類型') return $value === 'bye' ? '輪空' : '一般對局';
+    if ($table === 'MEIJIN' && in_array($column, ['衛冕者','挑戰者','名人'], true)) {
+        if (!$value) return '—';
+        return ($GLOBALS['roleNames'][$value] ?? '') . '（' . $value . '）';
+    }
+    if ($column === '賽號' && !$value && in_array($table, ['DEN','SUMMARY'], true)) return '未對應';
     if ($column === '比賽資訊') return trim((string)$value) === '' ? '' : '已設定';
     if ($table === 'SITE_RULE_ITEM' && $column === 'content_text') return (string)$value;
     if ($column === 'description_html' && $table === 'SITE_RESOURCE') {
@@ -160,9 +167,9 @@ $views = [
     'tournaments' => ['title' => '比賽組別', 'table' => 'TOURNAMENT', 'desc' => '修改賽號會同步更新關聯資料，舊網址不會轉址。'],
     'games' => ['title' => '對局', 'table' => 'GAME', 'desc' => '輪空請留空 P1，將棋士代號填入 P2，備註填「輪空」。'],
     'ranking' => ['title' => '排名', 'table' => 'RANK', 'desc' => '歷次排名資料'],
-    'den' => ['title' => '段級', 'table' => 'DEN', 'desc' => '升段與段級紀錄'],
-    'history' => ['title' => '歷程', 'table' => 'SUMMARY', 'desc' => '棋士重要賽事與歷程紀錄'],
-    'meijin' => ['title' => '名人', 'table' => 'MEIJIN', 'desc' => '名人戰歷史資料'],
+    'den' => ['title' => '段級', 'table' => 'DEN', 'desc' => '姓名與段數自動帶入。賽號留空表示未對應列表內的比賽。'],
+    'history' => ['title' => '歷程', 'table' => 'SUMMARY', 'desc' => '姓名依棋士代號帶入，沒有對應比賽時賽號留空。'],
+    'meijin' => ['title' => '名人', 'table' => 'MEIJIN', 'desc' => '三個角色分別填寫棋士代號，衛冕者與挑戰者可留空。'],
     'site-notices' => ['title' => '首頁訊息', 'table' => 'SITE_NOTICE', 'desc' => '首頁更新、比賽訊息與一般消息'],
     'site-resources' => ['title' => '線上資源', 'table' => 'SITE_RESOURCE', 'desc' => '學習網站與下棋網站的連結、語言、介紹及排序'],
     'site-rules' => ['title' => '規則內容', 'table' => 'SITE_RULE_ITEM', 'desc' => '行棋規則與開局規則的兩層樹狀管理'],
@@ -268,6 +275,13 @@ try {
     } elseif (isset($views[$view])) {
         $current = $views[$view];
         $table = $current['table'];
+        if ($table === 'DEN') {
+            $labels = array_keys(historyGrades($MYSQL));
+            $gradeOptions = array_combine($labels, $labels);
+        }
+        if ($table === 'MEIJIN') {
+            $roleNames = $MYSQL->query('SELECT player_id,player_name FROM PLAYER')->fetchAll(PDO::FETCH_KEY_PAIR);
+        }
         foreach (swissTableColumns($MYSQL, $table) as $meta) {
             $columns[] = $meta['Field'];
             $columnMeta[$meta['Field']] = $meta;
@@ -397,6 +411,9 @@ try {
 
         if ($action === 'create') {
             $fields = isset($_POST['field']) && is_array($_POST['field']) ? $_POST['field'] : [];
+            if (in_array($table, ['DEN','SUMMARY','MEIJIN'], true)) {
+                $fields = historyFields($MYSQL, $table, $fields, []);
+            }
             if ($table === 'GAME' && isset($columnMeta['對局編號'])) {
                 $fields = rankGameFields($fields);
                 $writeColumns = array_diff($columns, ['對局編號','對局類型']);
@@ -473,6 +490,9 @@ try {
                 if (!array_key_exists($pk, $original)) throw new RuntimeException('缺少原始主鍵：' . $pk);
             }
             $fields = isset($_POST['field']) && is_array($_POST['field']) ? $_POST['field'] : [];
+            if (in_array($table, ['DEN','SUMMARY','MEIJIN'], true)) {
+                $fields = historyFields($MYSQL, $table, $fields, $original);
+            }
             if ($table === 'GAME' && isset($columnMeta['對局編號'])) {
                 $fields = rankGameFields($fields);
                 $writeColumns = array_diff($columns, ['對局編號','對局類型']);
@@ -575,7 +595,7 @@ try {
                 $params[] = $original[$pk];
             }
             $stmtEdit = $MYSQL->prepare(
-                'SELECT * FROM ' . qi(rankUiTable($table)) . ' WHERE ' . implode(' AND ', $where) . ' LIMIT 1'
+                'SELECT * FROM ' . qi(rankReadTable($table)) . ' WHERE ' . implode(' AND ', $where) . ' LIMIT 1'
             );
             $stmtEdit->execute($params);
             $editRow = $stmtEdit->fetch(PDO::FETCH_ASSOC) ?: null;
@@ -608,7 +628,7 @@ try {
                 $defaultOrder
             );
         } else {
-            $sql = 'SELECT * FROM ' . qi(rankUiTable($table));
+            $sql = 'SELECT * FROM ' . qi(rankReadTable($table));
             $params = [];
             if ($q !== '' && $columns) {
                 if ($searchField !== '') {
@@ -735,8 +755,8 @@ try {
                 if ($type === 'datetime-local' && $value) $value = str_replace(' ', 'T', substr((string)$value, 0, 16));
             ?>
                 <div class="edit-field"><label><?= h(adminColumnLabel($current['table'], $column)) ?><?= in_array($column, $primaryKeys, true) ? '（主鍵）' : '' ?></label>
-                <?php if ($current['table'] === 'GAME' && in_array($column, ['對局編號','對局類型'], true)): ?>
-                        <input readonly value="<?= h(adminCellValue('GAME', $column, $value)) ?>">
+                <?php if (rankDerivedField($current['table'], $column)): ?>
+                        <input readonly value="<?= h(adminCellValue($current['table'], $column, $value)) ?>">
                     <?php elseif ($fieldOptions !== null): ?>
                     <select name="field[<?= h($column) ?>]">
                     <?php foreach ($fieldOptions as $optionValue => $optionLabel): ?>
@@ -779,7 +799,7 @@ try {
         ?>
             <th data-column="<?= h($column) ?>" data-input-type="<?= h($inlineType) ?>"<?= in_array($current['table'], ['SITE_RESOURCE','SITE_RULE_ITEM'], true) && $column === 'id' ? ' data-no-sort="1"' : '' ?>
                 <?php if ($inlineOptions !== null): ?>data-options="<?= h(json_encode($inlineOptions, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE)) ?>"<?php endif; ?>
-                <?php if (($current['table'] === 'GAME' && in_array($column, ['對局編號','對局類型'], true)) || (in_array($current['table'], ['SITE_RESOURCE','SITE_RULE_ITEM'], true) && $column === 'id') || ($current['table'] === 'SITE_NOTICE' && $column === 'id')): ?>data-readonly="1"<?php endif; ?>><?= in_array($current['table'], ['SITE_RESOURCE','SITE_RULE_ITEM'], true) && $column === 'id' ? '排序' : h(adminColumnLabel($current['table'], $column)) ?></th>
+                <?php if (rankDerivedField($current['table'], $column) || (in_array($current['table'], ['SITE_RESOURCE','SITE_RULE_ITEM'], true) && $column === 'id') || ($current['table'] === 'SITE_NOTICE' && $column === 'id')): ?>data-readonly="1"<?php endif; ?>><?= in_array($current['table'], ['SITE_RESOURCE','SITE_RULE_ITEM'], true) && $column === 'id' ? '排序' : h(adminColumnLabel($current['table'], $column)) ?></th>
         <?php endforeach; ?><th>操作</th></tr></thead><tbody>
         <?php if ($isNew && $columns): ?>
         <tr class="rank-inline-create-row" data-rank-create-row>
@@ -796,7 +816,7 @@ try {
                 $fieldOptions = siteContentFieldOptions($current['table'], $column);
             ?>
             <td<?= $column === 'content_text' ? ' class="rule-content-cell"' : '' ?>>
-                <?php if ($autoId || ($current['table'] === 'GAME' && in_array($column, ['對局編號','對局類型'], true))): ?>
+                <?php if ($autoId || rankDerivedField($current['table'], $column)): ?>
                     <span class="rank-inline-auto">自動產生</span>
                 <?php elseif ($autoChronological): ?>
                     <input type="text" value="依日期自動" readonly aria-label="<?= h(adminColumnLabel($current['table'], $column)) ?>">

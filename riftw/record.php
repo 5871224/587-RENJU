@@ -390,11 +390,11 @@ switch ($selected) {
      $record = $MYSQL->query("SELECT D.段位, D.段數, COUNT(R.績分) AS 人數,
          ROUND(AVG(R.績分),2) AS 平均,
          MAX(ROUND(R.績分,2)) AS 最高
-         FROM (SELECT 代號, MAX(日期) AS 日期 FROM UI_DEN GROUP BY 代號) B
+         FROM (SELECT 代號, MAX(日期) AS 日期 FROM UI_DEN_DETAIL GROUP BY 代號) B
          LEFT JOIN (SELECT 代號, MAX(比賽) AS G FROM `UI_RANK` GROUP BY 代號) T
            ON B.代號=T.代號
          LEFT JOIN `UI_RANK` R ON T.代號=R.代號 AND T.G=R.比賽
-         LEFT JOIN UI_DEN D ON B.代號=D.代號 AND B.日期=D.日期
+         LEFT JOIN UI_DEN_DETAIL D ON B.代號=D.代號 AND B.日期=D.日期
          GROUP BY D.段位, D.段數
          ORDER BY D.段數 DESC");
 
@@ -487,20 +487,15 @@ switch ($selected) {
           break;
      case 'meijin-history':
           
-          $record = $MYSQL->query("SELECT LEFT(T.賽名,3)'屆數',P.姓名 '衛冕者',P1.姓名 '挑戰者',P2.姓名 '名人',datediff(T.結束,P2.生日)/365.25'年紀' FROM `UI_MEIJIN` `M`
-LEFT OUTER JOIN `UI_TOURNAMENT` `T`
-ON M.賽號=T.賽號
-LEFT OUTER JOIN `UI_PLAYER` `P`
-ON M.衛冕者=P.代號
-LEFT OUTER JOIN `UI_PLAYER` `P1`
-ON M.挑戰者=P1.代號
-LEFT OUTER JOIN `UI_PLAYER` `P2`
-ON M.名人=P2.代號");
+          $record = $MYSQL->query("SELECT LEFT(T.賽名,3) AS 屆數,M.衛冕者姓名 AS 衛冕者,
+              M.挑戰者姓名 AS 挑戰者,M.名人姓名 AS 名人,DATEDIFF(T.結束,M.名人生日)/365.25 AS 年紀
+              FROM UI_MEIJIN_DETAIL M LEFT JOIN UI_TOURNAMENT T ON M.賽號=T.賽號
+              ORDER BY M.賽號");
 
      echo "<H2>一舉成名</H2>（名人賽挑戰賽對戰組合及各屆名人年紀）<BR/><TABLE class='rank'><colgroup><col width='100'><col width='100'><col width='100'><col width='100'><col width='100'></colgroup><TR><TH>屆數</TH><TH>衛冕者</TH><TH>挑戰者</TH><TH>本屆名人</TH><TH>年紀</TH></TR>";
 
      foreach ($record as $row) {
-          echo "<TR><TD>" . $row['屆數'] . "</TD><TD>" . $row['衛冕者'] . "</TD><TD>" . $row['挑戰者'] . "</TD><TD>" . $row['名人'] . "</TD><TD>" . $row['年紀'] . "</TD></TR>";
+          echo "<TR><TD>" . $row['屆數'] . "</TD><TD>" . htmlspecialchars($row['衛冕者'] ?? '—', ENT_QUOTES, 'UTF-8') . "</TD><TD>" . htmlspecialchars($row['挑戰者'] ?? '—', ENT_QUOTES, 'UTF-8') . "</TD><TD>" . htmlspecialchars($row['名人'] ?? '', ENT_QUOTES, 'UTF-8') . "</TD><TD>" . $row['年紀'] . "</TD></TR>";
      }
      echo "</TABLE><BR/>";
           break;

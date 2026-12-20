@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/login.php';
 require_once __DIR__ . '/swiss-admin-ui.php';
+require_once __DIR__ . '/history-fields.php';
 
 function swissAdminVisibleGroup(array $groupData, string $label): array {
     $visible = [];
@@ -60,6 +61,7 @@ if ($tour > 0) {
         if (!$group['current']) {
             $pageError = '找不到賽號 ' . $tour . '。';
         } else {
+            $gradeLabels = array_keys(historyGrades($MYSQL));
             foreach ($group['same'] as $row) {
                 $groupTour = (int)$row['賽號'];
                 try {
@@ -151,6 +153,7 @@ if ($tour <= 0) {
     foreach ($groupData as $data) {
         if (isset($data['error'])) continue;
         echo swissRenderHistoryModal($data);
+        $data['gradeLabels'] = $gradeLabels;
         echo swissRenderDenModal($data);
     }
 }

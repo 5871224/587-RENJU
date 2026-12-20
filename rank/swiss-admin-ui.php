@@ -105,9 +105,7 @@ function swissDenPlayerOptions(array $data, array $eligible, int $selected = 0):
     return $html;
 }
 
-function swissDenRankOptions(string $selected = ''): string {
-    $ranks = ['初段','二段','三段','四段','五段','六段','七段','八段','九段'];
-    for ($kyu = 1; $kyu <= 16; $kyu++) $ranks[] = $kyu . '級';
+function swissDenRankOptions(array $ranks, string $selected = ''): string {
     $html = '';
     foreach ($ranks as $rank) {
         $sel = $selected === $rank ? ' selected' : '';
@@ -135,7 +133,7 @@ function swissDenRow(array $data, array $eligible, int $index, array $row): stri
     $html = '<tr data-den-row>';
     $html .= '<td><select name="rows[' . $index . '][player]" data-den-player>' . swissDenPlayerOptions($data, $eligible, (int)($row['player'] ?? 0)) . '</select></td>';
     $html .= '<td class="den-score" data-den-score>' . swissH($row['promotion'] ?? '') . '</td>';
-    $html .= '<td><select name="rows[' . $index . '][rank]" data-den-rank>' . swissDenRankOptions((string)($row['rank'] ?? '初段')) . '</select></td>';
+    $html .= '<td><select name="rows[' . $index . '][rank]" data-den-rank>' . swissDenRankOptions($data['gradeLabels'], (string)($row['rank'] ?? '初段')) . '</select></td>';
     $html .= '<td><input type="text" name="rows[' . $index . '][reason]" data-den-reason value="' . swissH($row['reason'] ?? '') . '"></td>';
     $html .= '<td><button type="button" class="den-row-delete icon-action icon-action--danger" title="刪除" aria-label="刪除">' . rankActionIcon('delete') . '</button></td></tr>';
     return $html;

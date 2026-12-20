@@ -227,6 +227,10 @@ const RANK_UI_FIELDS = [
     ],
 ];
 
+function rankReadTable(string $table): string {
+    return in_array($table, ['DEN','SUMMARY','MEIJIN'], true) ? 'UI_' . $table . '_DETAIL' : rankUiTable($table);
+}
+
 function rankUiTable(string $table): string {
     return isset(RANK_UI_FIELDS[$table]) ? 'UI_' . $table : $table;
 }
@@ -255,20 +259,13 @@ function swissSummaryRank(array $row): ?int {
 }
 
 function swissFetchHistory(PDO $db, int $tour): array {
-    $cols = swissTableColumns($db, 'SUMMARY');
-    if (!$cols) return [];
-    $sql = 'SELECT S.*';
-    if (isset($cols['代號'])) $sql .= ', P.`姓名` AS `棋手姓名`';
-    $sql .= ' FROM `UI_SUMMARY` S';
-    if (isset($cols['代號'])) $sql .= ' LEFT JOIN `UI_PLAYER` P ON S.`代號`=P.`代號`';
-    $sql .= ' WHERE S.`賽號`=? ORDER BY S.`序號`';
-    $stmt = $db->prepare($sql);
+    $stmt = $db->prepare('SELECT * FROM UI_SUMMARY_DETAIL WHERE 賽號=? ORDER BY 序號');
     $stmt->execute([$tour]);
     return $stmt->fetchAll(PDO::FETCH_ASSOC);
 }
 
 function swissFetchPromotions(PDO $db, int $tour): array {
-    $stmt = $db->prepare('SELECT * FROM `UI_DEN` WHERE `賽號`=? ORDER BY `序號`');
+    $stmt = $db->prepare('SELECT * FROM UI_DEN_DETAIL WHERE 賽號=? ORDER BY 序號');
     $stmt->execute([$tour]);
     return $stmt->fetchAll(PDO::FETCH_ASSOC);
 }
@@ -305,7 +302,7 @@ function swissLoadRanksBefore(PDO $db, array &$players, array $tournament): void
     if (!$ids) return;
     $ph = implode(',', array_fill(0, count($ids), '?'));
     $params = $ids;
-    $sql = "SELECT `代號`,`日期`,`段位` FROM `UI_DEN` WHERE `代號` IN ($ph)";
+    $sql = "SELECT `代號`,`日期`,`段位` FROM `UI_DEN_DETAIL` WHERE `代號` IN ($ph)";
     if (!empty($tournament['開始'])) {
         $dayBefore = date('Y-m-d', strtotime($tournament['開始'] . ' -1 day'));
         $sql .= ' AND `日期`<=?'; $params[] = $dayBefore;

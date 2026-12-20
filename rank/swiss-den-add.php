@@ -2,6 +2,7 @@
 require_once __DIR__ . '/login.php';
 require_once __DIR__ . '/swiss-table-render.php';
 require_once __DIR__ . '/swiss-sequence.php';
+require_once __DIR__ . '/history-fields.php';
 
 $tour = max(0, (int)($_POST['TOUR'] ?? $_GET['TOUR'] ?? 0));
 $ajax = isset($_POST['ajax']) || strtolower((string)($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '')) === 'xmlhttprequest';
@@ -26,14 +27,6 @@ function denPlaceLabel(int $place): string {
     return $place > 0 ? '第' . $place . '名' : '';
 }
 
-function denRankNumber(string $rank): int {
-    $rank = trim($rank);
-    if (preg_match('/^(1[0-6]|[1-9])\s*級$/u', $rank, $m)) {
-        return -(int)$m[1];
-    }
-    return swissRankNumber($rank);
-}
-
 if ($tour <= 0) {
     if ($ajax) denRespond(false, '缺少賽號。', $tour, true);
     http_response_code(400);
@@ -56,6 +49,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $recordId = max(0, (int)($_POST['record_id'] ?? 0));
         $date = (string)($t['結束'] ?: $t['開始']);
         $saved = 0;
+        $grades = historyGrades($MYSQL);
         $MYSQL->beginTransaction();
 
         foreach ($rows as $row) {
@@ -70,10 +64,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($rank === '') {
                 $rank = swissNextDan((string)$p['rank'])['段位'];
             }
-            $rankNumber = denRankNumber($rank);
-            if ($rankNumber === 0) {
-                throw new RuntimeException($p['name'] . ' 的段級格式不正確。');
-            }
+            [$rank, $rankNumber] = historyGrade($grades, $rank);
 
             $reason = trim((string)($row['reason'] ?? ''));
             if ($reason === '') {
@@ -81,8 +72,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             if ($recordId > 0) {
-                $duplicate = $MYSQL->prepare('SELECT COUNT(*) FROM `UI_DEN` WHERE `賽號`=? AND `代號`=? AND `段位`=? AND `序號`<>?');
-                $duplicate->execute([$tour, $id, $rank, $recordId]);
+                $duplicate = $MYSQL->prepare('SELECT COUNT(*) FROM `UI_DEN` WHERE `賽號`=? AND `代號`=? AND `段數`=? AND `序號`<>?');
+                $duplicate->execute([$tour, $id, $rankNumber, $recordId]);
                 if ((int)$duplicate->fetchColumn() > 0) {
                     throw new RuntimeException($p['name'] . ' 已有相同段級紀錄。');
                 }
@@ -95,6 +86,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     '段數' => $rankNumber,
                     '日期' => $date,
                 ];
+                historyKeepSnapshot($MYSQL, 'DEN', $values, $recordId);
                 $columns = swissTableColumns($MYSQL, 'DEN');
                 $sets = [];
                 $params = [];
@@ -117,8 +109,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 break;
             }
 
-            $duplicate = $MYSQL->prepare('SELECT COUNT(*) FROM `UI_DEN` WHERE `賽號`=? AND `代號`=? AND `段位`=?');
-            $duplicate->execute([$tour, $id, $rank]);
+            $duplicate = $MYSQL->prepare('SELECT COUNT(*) FROM `UI_DEN` WHERE `賽號`=? AND `代號`=? AND `段數`=?');
+            $duplicate->execute([$tour, $id, $rankNumber]);
             if ((int)$duplicate->fetchColumn() > 0) continue;
 
             swissInsertChronological($MYSQL, 'DEN', [

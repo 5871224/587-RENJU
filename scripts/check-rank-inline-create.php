@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/../rank/history-fields.php';
 
 /**
  * Regression test for inline record creation on all ten rank management views.
