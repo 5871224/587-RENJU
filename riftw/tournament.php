@@ -19,6 +19,7 @@ GROUP BY T.賽號,T.賽名,T.開始,T.結束) `TT`
 LEFT OUTER JOIN TOURNAMENT_ENTRY `R`
 ON TT.賽號=R.tournament_id
 GROUP BY TT.賽號,TT.賽名,TT.開始,TT.結束
+ORDER BY TT.賽號 ASC
 ");
 
 
