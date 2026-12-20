@@ -68,6 +68,14 @@ if ($tour > 0) {
                     $groupData[] = ['error'=>$e->getMessage(),'tour'=>$groupTour,'tournament'=>$row];
                 }
             }
+            $entries = $MYSQL->prepare('SELECT e.tournament_id,e.player_id,p.player_name FROM TOURNAMENT_ENTRY e
+                JOIN TOURNAMENT t ON t.tournament_id=e.tournament_id
+                LEFT JOIN PLAYER p ON p.player_id=e.player_id WHERE t.event_id=? ORDER BY e.tournament_id,e.player_id');
+            $entries->execute([$group['current']['event_id']]);
+            $rosters = [];
+            foreach ($entries as $entry) {
+                $rosters[$entry['tournament_id']][] = swissH($entry['player_name'] ?? '') . '（' . (int)$entry['player_id'] . '）';
+            }
             [$visibleGroupData, $groupedChallenge] = swissAdminVisibleGroup(
                 $groupData,
                 trim((string)($group['label'] ?? ''))
@@ -127,6 +135,11 @@ if ($tour <= 0) {
         echo '<div class="swiss-group-title">' . ($label !== '' ? '賽事：' . swissH($label) . '　｜　' : '') . '共 ' . count($groupData) . ' ' . $groupNote . '</div>';
     }
 
+    foreach ($group['same'] as $row) {
+        $names = $rosters[$row['賽號']] ?? [];
+        echo '<details><summary>賽號 ' . (int)$row['賽號'] . ' ' . swissH($row['賽名']) .
+            ' 參賽名單（' . count($names) . ' 人）</summary>' . implode('、', $names) . '</details>';
+    }
     foreach ($visibleGroupData as $data) {
         if (isset($data['error'])) {
             echo '<section class="swiss-tournament-section"><h2>' . swissH($data['tournament']['賽名'] ?? ('賽號 ' . $data['tour'])) . '</h2><div class="swiss-empty">讀取失敗：' . swissH($data['error']) . '</div></section>';

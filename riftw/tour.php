@@ -70,6 +70,10 @@ foreach ($rows as $row) {
 
     $p1 = (int)$row['P1'];
     $p2 = (int)$row['P2'];
+    if (!$p1) {
+        echo "<TR><TD colspan='3'>輪空</TD><TD><a href='player.php?PLAYER={$p2}'>" . tourH($row['選手2']) . '</a></TD><TD>－</TD></TR>';
+        continue;
+    }
     $p1Name = tourH($row['選手1']);
     $p2Name = tourH($row['選手2']);
     $result = tourH($row['結果']);

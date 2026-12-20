@@ -53,7 +53,7 @@
 
   // 勝、和、負、局數直接由 GAME 正式對局計算。
   // 勝負判定與 rank/lib/rating.php 重算邏輯一致：P1 >1 勝、=1 和、<1 負；P2 反之。
-  // 備註不為 NULL 的輪空等特殊紀錄不計入；選歷史日期時，只計算該日期以前已結束的比賽。
+  // 輪空與有實際備註的特殊紀錄不計入；選歷史日期時，只計算該日期以前已結束的比賽。
   $gameStats = "(
     SELECT X.代號,
       SUM(X.結果='勝') AS 勝,
@@ -65,13 +65,13 @@
         CASE WHEN G.勝負>1 THEN '勝' WHEN G.勝負=1 THEN '和' ELSE '負' END AS 結果
       FROM `UI_GAME` G
       INNER JOIN `UI_TOURNAMENT` GT ON GT.賽號=G.比賽
-      WHERE G.備註 IS NULL AND G.P1<>0 AND GT.結束<='" . $YY . "'
+      WHERE COALESCE(G.備註,'')='' AND G.P1>0 AND GT.結束<='" . $YY . "'
       UNION ALL
       SELECT G.P2 AS 代號,
         CASE WHEN G.勝負<1 THEN '勝' WHEN G.勝負=1 THEN '和' ELSE '負' END AS 結果
       FROM `UI_GAME` G
       INNER JOIN `UI_TOURNAMENT` GT ON GT.賽號=G.比賽
-      WHERE G.備註 IS NULL AND G.P2<>0 AND GT.結束<='" . $YY . "'
+      WHERE COALESCE(G.備註,'')='' AND G.P1>0 AND G.P2>0 AND GT.結束<='" . $YY . "'
     ) X
     GROUP BY X.代號
   ) `S`";

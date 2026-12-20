@@ -105,9 +105,9 @@ $summaryRows = $summaryHistory->fetchAll();
 
 if(count($summaryRows)>0){
 	$playedTournamentStatement = $MYSQL->query("SELECT DISTINCT T.賽號,T.賽名,T.結束
-	FROM `UI_GAME` `G`
-	INNER JOIN `UI_TOURNAMENT` `T` ON G.比賽=T.賽號
-	WHERE G.P1=".$PP." OR G.P2=".$PP."
+FROM TOURNAMENT_ENTRY G
+INNER JOIN `UI_TOURNAMENT` `T` ON G.tournament_id=T.賽號
+WHERE G.player_id=".$PP."
 	ORDER BY T.結束 ASC,T.賽號 ASC");
 	$playedTournaments = $playedTournamentStatement->fetchAll();
 	$playedTournamentById = array();

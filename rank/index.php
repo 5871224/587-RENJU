@@ -121,6 +121,7 @@ function siteContentNormalizeField(string $table, string $column, $value) {
     return $value;
 }
 function adminCellValue(string $table, string $column, $value): string {
+    if ($table === 'GAME' && $column === '對局類型') return $value === 'bye' ? '輪空' : '一般對局';
     if ($column === '比賽資訊') return trim((string)$value) === '' ? '' : '已設定';
     if ($table === 'SITE_RULE_ITEM' && $column === 'content_text') return (string)$value;
     if ($column === 'description_html' && $table === 'SITE_RESOURCE') {
@@ -157,7 +158,7 @@ SQL);
 $views = [
     'players' => ['title' => '棋士', 'table' => 'PLAYER', 'desc' => '棋士基本資料'],
     'tournaments' => ['title' => '比賽組別', 'table' => 'TOURNAMENT', 'desc' => '修改賽號會同步更新關聯資料，舊網址不會轉址。'],
-    'games' => ['title' => '對局', 'table' => 'GAME', 'desc' => '各場比賽對局紀錄'],
+    'games' => ['title' => '對局', 'table' => 'GAME', 'desc' => '輪空請留空 P1，將棋士代號填入 P2，備註填「輪空」。'],
     'ranking' => ['title' => '排名', 'table' => 'RANK', 'desc' => '歷次排名資料'],
     'den' => ['title' => '段級', 'table' => 'DEN', 'desc' => '升段與段級紀錄'],
     'history' => ['title' => '歷程', 'table' => 'SUMMARY', 'desc' => '棋士重要賽事與歷程紀錄'],
@@ -396,6 +397,10 @@ try {
 
         if ($action === 'create') {
             $fields = isset($_POST['field']) && is_array($_POST['field']) ? $_POST['field'] : [];
+            if ($table === 'GAME' && isset($columnMeta['對局編號'])) {
+                $fields = rankGameFields($fields);
+                $writeColumns = array_diff($columns, ['對局編號','對局類型']);
+            }
             if (in_array($table, ['SITE_RESOURCE','SITE_RULE_ITEM'], true)) {
                 $groupField = $table === 'SITE_RESOURCE' ? 'category' : 'page_slug';
                 $category = (string)($fields[$groupField] ?? '');
@@ -468,6 +473,10 @@ try {
                 if (!array_key_exists($pk, $original)) throw new RuntimeException('缺少原始主鍵：' . $pk);
             }
             $fields = isset($_POST['field']) && is_array($_POST['field']) ? $_POST['field'] : [];
+            if ($table === 'GAME' && isset($columnMeta['對局編號'])) {
+                $fields = rankGameFields($fields);
+                $writeColumns = array_diff($columns, ['對局編號','對局類型']);
+            }
 
             // 舊版快取的 pagination.js 會提交畫面上的中文欄名與選項文字。
             // 保留相容性，避免部署期間新 PHP 與舊 JavaScript 混用時無法儲存。
@@ -587,6 +596,7 @@ try {
             $requestedPage = $requestedPage === false ? 1 : max(1, $requestedPage);
             // Preserve the original manual/category ordering unless a header sort is selected.
             $defaultOrder = match ($table) {
+                'GAME' => '`比賽` DESC, `輪次` DESC, `P1` DESC, `P2` DESC',
                 'SITE_RESOURCE' => "FIELD(category, 'learning', 'playing'), sort_order, id",
                 'SITE_RULE_ITEM' => "FIELD(page_slug, 'rulehome', 'renju-rule', 'gomoku-rule', 'other'), sort_order, id",
                 'SITE_NOTICE' => "`is_pinned` DESC, `notice_date` DESC, `sort_order` DESC, `id` DESC",
@@ -725,7 +735,9 @@ try {
                 if ($type === 'datetime-local' && $value) $value = str_replace(' ', 'T', substr((string)$value, 0, 16));
             ?>
                 <div class="edit-field"><label><?= h(adminColumnLabel($current['table'], $column)) ?><?= in_array($column, $primaryKeys, true) ? '（主鍵）' : '' ?></label>
-                <?php if ($fieldOptions !== null): ?>
+                <?php if ($current['table'] === 'GAME' && in_array($column, ['對局編號','對局類型'], true)): ?>
+                        <input readonly value="<?= h(adminCellValue('GAME', $column, $value)) ?>">
+                    <?php elseif ($fieldOptions !== null): ?>
                     <select name="field[<?= h($column) ?>]">
                     <?php foreach ($fieldOptions as $optionValue => $optionLabel): ?>
                         <option value="<?= h($optionValue) ?>" <?= (string)$value === (string)$optionValue ? 'selected' : '' ?>><?= h($optionLabel) ?></option>
@@ -767,7 +779,7 @@ try {
         ?>
             <th data-column="<?= h($column) ?>" data-input-type="<?= h($inlineType) ?>"<?= in_array($current['table'], ['SITE_RESOURCE','SITE_RULE_ITEM'], true) && $column === 'id' ? ' data-no-sort="1"' : '' ?>
                 <?php if ($inlineOptions !== null): ?>data-options="<?= h(json_encode($inlineOptions, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE)) ?>"<?php endif; ?>
-                <?php if ((in_array($current['table'], ['SITE_RESOURCE','SITE_RULE_ITEM'], true) && $column === 'id') || ($current['table'] === 'SITE_NOTICE' && $column === 'id')): ?>data-readonly="1"<?php endif; ?>><?= in_array($current['table'], ['SITE_RESOURCE','SITE_RULE_ITEM'], true) && $column === 'id' ? '排序' : h(adminColumnLabel($current['table'], $column)) ?></th>
+                <?php if (($current['table'] === 'GAME' && in_array($column, ['對局編號','對局類型'], true)) || (in_array($current['table'], ['SITE_RESOURCE','SITE_RULE_ITEM'], true) && $column === 'id') || ($current['table'] === 'SITE_NOTICE' && $column === 'id')): ?>data-readonly="1"<?php endif; ?>><?= in_array($current['table'], ['SITE_RESOURCE','SITE_RULE_ITEM'], true) && $column === 'id' ? '排序' : h(adminColumnLabel($current['table'], $column)) ?></th>
         <?php endforeach; ?><th>操作</th></tr></thead><tbody>
         <?php if ($isNew && $columns): ?>
         <tr class="rank-inline-create-row" data-rank-create-row>
@@ -784,7 +796,7 @@ try {
                 $fieldOptions = siteContentFieldOptions($current['table'], $column);
             ?>
             <td<?= $column === 'content_text' ? ' class="rule-content-cell"' : '' ?>>
-                <?php if ($autoId): ?>
+                <?php if ($autoId || ($current['table'] === 'GAME' && in_array($column, ['對局編號','對局類型'], true))): ?>
                     <span class="rank-inline-auto">自動產生</span>
                 <?php elseif ($autoChronological): ?>
                     <input type="text" value="依日期自動" readonly aria-label="<?= h(adminColumnLabel($current['table'], $column)) ?>">
@@ -818,7 +830,7 @@ try {
                         </button>
                     </td>
                     <?php else: ?>
-                    <td<?= $current['table'] === 'SITE_RULE_ITEM' && $column === 'content_text' ? ' class="rule-content-cell"' : '' ?> data-raw-value="<?= h($row[$column] ?? '') ?>"><?= h(adminCellValue($current['table'], $column, $row[$column] ?? '')) ?></td>
+                    <td<?= $current['table'] === 'SITE_RULE_ITEM' && $column === 'content_text' ? ' class="rule-content-cell"' : '' ?> data-raw-value="<?= h($column === '對局類型' ? adminCellValue('GAME', $column, $row[$column]) : ($row[$column] ?? '')) ?>"><?= h(adminCellValue($current['table'], $column, $row[$column] ?? '')) ?></td>
                     <?php endif; ?>
                 <?php endforeach; ?><td class="actions-cell">
                 <a class="action-link icon-action" href="<?= h(listUrl($view, $q, $searchField, ['edit' => $rowKey])) ?>" title="修改" aria-label="修改"><?= rankActionIcon('edit') ?></a>

@@ -579,7 +579,9 @@ function rrRebuildRankTable(PDO $db, array $calculation): array
         $db->exec('CREATE TABLE ' . rrRebuildQuote($rankNew) . ' LIKE `RANK`');
         $db->exec('CREATE TABLE ' . rrRebuildQuote($gameNew) . ' LIKE `GAME`');
         $originalGameRows = (int)$db->query('SELECT COUNT(*) FROM `UI_GAME`')->fetchColumn();
-        $db->exec('INSERT INTO ' . rrRebuildQuote($gameNew) . ' SELECT * FROM `UI_GAME`');
+        require_once __DIR__ . '/game-copy.php';
+        $gameColumns = rankGameCopyColumns($db);
+        $db->exec('INSERT INTO ' . rrRebuildQuote($gameNew) . " ($gameColumns) SELECT $gameColumns FROM `GAME`");
         if ((int)$db->query('SELECT COUNT(*) FROM ' . rrRebuildQuote($gameNew))->fetchColumn() !== $originalGameRows) {
             throw new RuntimeException('GAME 暫存資料筆數驗證失敗。');
         }

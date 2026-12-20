@@ -187,7 +187,7 @@ function sriDate(string $value): bool {
 
 function sriGameKey(int $round, int $p1, int $p2): string {
     if ($p1 === 0) return 'special:' . $round . ':' . $p2;
-    return 'game:' . $round . ':' . min($p1, $p2) . ':' . max($p1, $p2);
+    return 'game:' . $round . ':' . $p1 . ':' . $p2;
 }
 /** 重匯採完整取代，所以只檢查來源本身不可出現重複對局／輪空。 */
 function sriValidateImportedGames(array $games, array $map): void {
@@ -302,7 +302,7 @@ function sriCommit(PDO $db, int $sourceId, string $database, array $snapshot, st
     $prepared = [];
     foreach ($games as $game) {
         $values = ['輪次' => (int)$game['round'],
-            'P1' => $game['a'] ? (int)$map[$game['a']] : 0,
+            'P1' => $game['a'] ? (int)$map[$game['a']] : (($gameMeta['P1']['Null'] === 'YES') ? null : 0),
             'P2' => (int)$map[$game['b']],
             '勝負' => $game['result'], '備註' => $game['memo']];
         // 匯入不計算歷史等級分，重建正式排名時另行補入。
@@ -370,8 +370,10 @@ function sriCommit(PDO $db, int $sourceId, string $database, array $snapshot, st
             $backup = 'GAME_SCHED_BACKUP_' . $tourNo . '_' . bin2hex(random_bytes(5));
             // 保留原始欄位和所有內容（包括棋譜、起始分等），失敗可原樣恢復。
             $db->exec('CREATE TABLE ' . sriQ($backup) . ' LIKE ' . sriQ('GAME'));
-            $copy = $db->prepare('INSERT INTO ' . sriQ($backup) . ' SELECT * FROM ' .
-                sriQ('UI_GAME') . ' WHERE ' . sriQ('比賽') . '=?');
+            require_once __DIR__ . '/lib/game-copy.php';
+            $gameColumns = rankGameCopyColumns($db);
+            $copy = $db->prepare('INSERT INTO ' . sriQ($backup) .
+                " ($gameColumns) SELECT $gameColumns FROM `GAME` WHERE tournament_id=?");
             $copy->execute([$tourNo]);
             $oldCount = (int)$db->query('SELECT COUNT(*) FROM ' . sriQ($backup))->fetchColumn();
             $countSql = $db->prepare('SELECT COUNT(*) FROM ' . sriQ('UI_GAME') .
@@ -379,6 +381,17 @@ function sriCommit(PDO $db, int $sourceId, string $database, array $snapshot, st
             $countSql->execute([$tourNo]);
             if ($oldCount !== (int)$countSql->fetchColumn()) {
                 throw new RuntimeException('舊 GAME 備份筆數不符，禁止刪除原資料。');
+            }
+            if (isset($gameMeta['對局編號'])) {
+                // 只沿用原有完整鍵相同的編號，交換先後手屬於另一筆對局。
+                $ids = [];
+                foreach ($db->query('SELECT round_number,player1_id,player2_id,game_id FROM ' . sriQ($backup)) as $old) {
+                    $ids[$old['round_number']][(int)$old['player1_id']][$old['player2_id']] = $old['game_id'];
+                }
+                foreach ($prepared as $i => $game) {
+                    $id = $ids[$game['輪次']][(int)$game['P1']][$game['P2']] ?? null;
+                    if ($id !== null) $prepared[$i]['對局編號'] = $id;
+                }
             }
             $delete = $db->prepare('DELETE FROM ' . sriQ('UI_GAME') . ' WHERE ' . sriQ('比賽') . '=?');
             $deletedOldGames = true;
@@ -426,8 +439,7 @@ function sriCommit(PDO $db, int $sourceId, string $database, array $snapshot, st
                 $clean = $db->prepare('DELETE FROM ' . sriQ('UI_GAME') .
                     ' WHERE ' . sriQ('比賽') . '=?');
                 $clean->execute([$tourNo]);
-                $db->exec('INSERT INTO ' . sriQ('UI_GAME') .
-                    ' SELECT * FROM ' . sriQ($backup));
+                $db->exec("INSERT INTO `GAME` ($gameColumns) SELECT $gameColumns FROM " . sriQ($backup));
                 $verify = $db->prepare('SELECT COUNT(*) FROM ' . sriQ('UI_GAME') .
                     ' WHERE ' . sriQ('比賽') . '=?');
                 $verify->execute([$tourNo]);
@@ -618,7 +630,7 @@ if (isset($_SESSION['rank_sched_import_flash'])) {
 <?php endif; ?>
 <?php if ($gameErrors): ?><div class="sri-alert sri-error"><strong>無法匯入，請先處理：</strong><ul><?php foreach ($gameErrors as $detail): ?><li><?= sriH($detail) ?></li><?php endforeach; ?></ul></div><?php endif; ?>
 <?php if ($warnings): ?><div class="sri-alert sri-warning"><strong>提醒：</strong><ul><?php foreach ($warnings as $detail): ?><li><?= sriH($detail) ?></li><?php endforeach; ?></ul></div><?php endif; ?>
-<p class="sri-muted">正式對局依先手方寫入 P1，勝負換算為排名系統的 2 分制。輪空寫為特殊紀錄；未完成與無法轉換的成績會阻止匯入。重匯時會完整刪除該排名賽號的舊 GAME 再重新建立，其他賽號不受影響。此步驟不修改 Sched 來源及正式排名分數；完成後請重新重建等級分。</p>
+<p class="sri-muted">正式對局依先手方寫入 P1，勝負換算為排名系統的 2 分制。輪空不填 P1，參賽棋士記在 P2；未完成與無法轉換的成績會阻止匯入。重匯時會完整刪除該排名賽號的舊 GAME 再重新建立，其他賽號不受影響。此步驟不修改 Sched 來源及正式排名分數；完成後請重新重建等級分。</p>
 <details class="sri-game-preview">
 <summary>查看將匯入的 <?= count($games) ?> 筆對局</summary>
 <div class="sri-table-scroll"><table class="sri-table"><thead><tr><th>輪次</th><th>先手／特殊</th><th>後手／輪空棋士</th><th>勝負（P1 得分）</th><th>備註</th></tr></thead><tbody>

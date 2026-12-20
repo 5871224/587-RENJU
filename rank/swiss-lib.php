@@ -63,6 +63,7 @@ function swissNextDan(string $rank): array {
 }
 
 function swissIsSpecialGame(array $game): bool {
+    if (($game['對局類型'] ?? '') === 'bye') return true;
     return isset($game['備註']) && $game['備註'] !== null && trim((string)$game['備註']) !== '';
 }
 
@@ -176,6 +177,8 @@ const RANK_UI_FIELDS = [
         'tournament_format' => '賽制',
     ],
     'GAME' => [
+        'game_id' => '對局編號',
+        'game_type' => '對局類型',
         'tournament_id' => '比賽',
         'round_number' => '輪次',
         'player1_id' => 'P1',
@@ -235,6 +238,7 @@ function swissTableColumns(PDO $db, string $table): array {
     $rows = $db->query('SHOW COLUMNS FROM `' . str_replace('`', '``', $table) . '`')->fetchAll(PDO::FETCH_ASSOC);
     $out = [];
     foreach ($rows as $row) {
+        if ($table === 'GAME' && $row['Field'] === 'player1_key') continue;
         $row['Field'] = RANK_UI_FIELDS[$table][$row['Field']] ?? $row['Field'];
         $out[$row['Field']] = $row;
     }
@@ -277,7 +281,7 @@ function swissLoadTournament(PDO $db, int $tour): ?array {
 }
 
 function swissLoadGames(PDO $db, int $tour): array {
-    $stmt = $db->prepare("SELECT G.`比賽`,G.`輪次`,G.`P1`,G.`P2`,G.`勝負`,G.`P1分`,G.`P2分`,G.`備註`,P1.`姓名` AS `選手1`,P2.`姓名` AS `選手2` FROM `UI_GAME` G LEFT JOIN `UI_PLAYER` P1 ON G.`P1`=P1.`代號` LEFT JOIN `UI_PLAYER` P2 ON G.`P2`=P2.`代號` WHERE G.`比賽`=? ORDER BY G.`輪次`,G.`P1`,G.`P2`");
+    $stmt = $db->prepare("SELECT G.*,P1.`姓名` AS `選手1`,P2.`姓名` AS `選手2` FROM `UI_GAME` G LEFT JOIN `UI_PLAYER` P1 ON G.`P1`=P1.`代號` LEFT JOIN `UI_PLAYER` P2 ON G.`P2`=P2.`代號` WHERE G.`比賽`=? ORDER BY G.`輪次`,G.`P1`,G.`P2`");
     $stmt->execute([$tour]);
     return $stmt->fetchAll(PDO::FETCH_ASSOC);
 }
@@ -291,7 +295,7 @@ function swissLoadDetailGames(PDO $db, array $tournament): array {
         if (!$ids) $ids = [(int)$tournament['賽號']];
     }
     $ph = implode(',', array_fill(0, count($ids), '?'));
-    $sql = "SELECT G.`比賽`,G.`輪次`,G.`P1`,G.`P2`,G.`勝負`,G.`P1分`,G.`P2分`,G.`備註`,P1.`姓名` AS `選手1`,P2.`姓名` AS `選手2`,T.`賽名` AS `比賽名稱`,T.`開始` AS `比賽日期` FROM `UI_GAME` G INNER JOIN `UI_TOURNAMENT` T ON G.`比賽`=T.`賽號` LEFT JOIN `UI_PLAYER` P1 ON G.`P1`=P1.`代號` LEFT JOIN `UI_PLAYER` P2 ON G.`P2`=P2.`代號` WHERE G.`比賽` IN ($ph) AND TRIM(COALESCE(G.`備註`,'')) <> '輪空' ORDER BY T.`開始`,T.`賽號`,G.`輪次`,G.`P1`,G.`P2`";
+    $sql = "SELECT G.*,P1.`姓名` AS `選手1`,P2.`姓名` AS `選手2`,T.`賽名` AS `比賽名稱`,T.`開始` AS `比賽日期` FROM `UI_GAME` G INNER JOIN `UI_TOURNAMENT` T ON G.`比賽`=T.`賽號` LEFT JOIN `UI_PLAYER` P1 ON G.`P1`=P1.`代號` LEFT JOIN `UI_PLAYER` P2 ON G.`P2`=P2.`代號` WHERE G.`比賽` IN ($ph) AND TRIM(COALESCE(G.`備註`,'')) <> '輪空' ORDER BY T.`開始`,T.`賽號`,G.`輪次`,G.`P1`,G.`P2`";
     $stmt = $db->prepare($sql); $stmt->execute($ids);
     return $stmt->fetchAll(PDO::FETCH_ASSOC);
 }
@@ -483,7 +487,8 @@ function swissBuildTournamentData(PDO $db, int $tour): array {
 function swissInsertAdaptive(PDO $db, string $table, array $values): void {
     $meta=swissTableColumns($db,$table); $table=rankUiTable($table); $cols=[]; $ph=[]; $params=[];
     foreach ($meta as $name=>$info) {
-        if (($info['Extra']??'')==='auto_increment') continue;
+        if ($name === '對局類型') continue;
+        if (($info['Extra']??'')==='auto_increment' && !($name === '對局編號' && isset($values[$name]))) continue;
         if (array_key_exists($name,$values)) { $cols[]='`'.str_replace('`','``',$name).'`'; $ph[]='?'; $params[]=$values[$name]; continue; }
         if (($info['Null']??'NO')==='YES' || (array_key_exists('Default',$info) && $info['Default']!==null)) continue;
         if ($name==='序號') { $cols[]='`序號`'; $ph[]='?'; $params[]=(int)$db->query('SELECT COALESCE(MAX(`序號`),0)+1 FROM `'.str_replace('`','``',$table).'`')->fetchColumn(); continue; }
@@ -492,4 +497,21 @@ function swissInsertAdaptive(PDO $db, string $table, array $values): void {
     if (!$cols) throw new RuntimeException('沒有可新增的欄位。');
     $stmt=$db->prepare('INSERT INTO `'.str_replace('`','``',$table).'` ('.implode(',',$cols).') VALUES ('.implode(',',$ph).')');
     $stmt->execute($params);
+}
+
+// 舊表單可送出 0，輪空只保留 P2，對局編號與類型交給資料庫。
+function rankGameFields(array $fields): array {
+    unset($fields['對局編號'], $fields['對局類型']);
+    $p1 = trim((string)($fields['P1'] ?? ''));
+    $bye = trim((string)($fields['備註'] ?? '')) === '輪空';
+    if ($bye && ($p1 === '' || $p1 === '0')) {
+        $fields['P1'] = '';
+        $fields['備註'] = '輪空';
+    } elseif ($bye || !ctype_digit($p1) || (int)$p1 < 1) {
+        throw new RuntimeException('一般對局須填 P1。輪空請留空 P1，在備註填「輪空」。');
+    }
+    if (!ctype_digit((string)($fields['P2'] ?? '')) || (int)$fields['P2'] < 1) {
+        throw new RuntimeException('請填寫 P2 棋士代號。');
+    }
+    return $fields;
 }

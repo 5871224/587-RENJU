@@ -23,8 +23,7 @@
     require_once 'login.php';
     echo "<H1>歷年賽事</H1><a href='games.htm'>比賽介紹</a>　<a target='_blank' href='https://www.facebook.com/pg/renjutw/photos/?ref=page_internal'>比賽剪影</a>";
 
-    // 人數直接依 GAME 中實際出現的不同棋手計算，不再依賴 RANK 是否已重建。
-    // 相同賽標若包含多個賽號，同一棋手只計一次；局數則獨立彙總，避免 join 後被人數倍增。
+// 同賽事跨組參賽只計一次，輪空列入參賽人數，不計入實際對局。
     $statement = $MYSQL->query("SELECT
     E.`賽標`,
     MIN(T.`開始`) AS `開始`,
@@ -37,18 +36,9 @@ JOIN UI_TOURNAMENT_EVENT E ON E.event_id=T.event_id
 LEFT JOIN (
     SELECT
         T2.event_id,
-        COUNT(DISTINCT GP.`棋手`) AS `人數`
+        COUNT(DISTINCT GP.player_id) AS `人數`
     FROM `UI_TOURNAMENT` T2
-    LEFT JOIN (
-        SELECT `比賽`, `P1` AS `棋手`
-        FROM `UI_GAME`
-        WHERE `P1` > 0
-        UNION ALL
-        SELECT `比賽`, `P2` AS `棋手`
-        FROM `UI_GAME`
-        WHERE `P2` > 0
-    ) GP
-        ON GP.`比賽` = T2.`賽號`
+    LEFT JOIN TOURNAMENT_ENTRY GP ON GP.tournament_id = T2.`賽號`
     GROUP BY T2.event_id
 ) P
     ON P.event_id = T.event_id
@@ -58,7 +48,7 @@ LEFT JOIN (
         COUNT(G.`比賽`) AS `局數`
     FROM `UI_TOURNAMENT` T3
     LEFT JOIN `UI_GAME` G
-        ON G.`比賽` = T3.`賽號`
+        ON G.`比賽` = T3.`賽號` AND G.P1 > 0
     GROUP BY T3.event_id
 ) GC
     ON GC.event_id = T.event_id
