@@ -79,7 +79,7 @@ try {
         <div><h2>台灣排名重算檢查</h2><p>同一次重算結果，同時查看逐場差異、計算完整性與每位棋士最後差異；預覽本身唯讀，只有按「一鍵重建正式台灣排名」才會同時更新 RANK 與 GAME.P1分／P2分。</p></div>
         <div class="rr-head-actions">
             <div class="rr-badge">唯讀預覽 · <?= number_format($reviewElapsed, 3) ?> 秒</div>
-            <form method="post" onsubmit="return confirm('確定要用目前完整重算結果重建正式 RANK 嗎？\n\n系統會建立 RANK 與 GAME 暫存表，先驗證所有正式對局的起始分數，再一次交換兩張正式表。舊 RANK 和 GAME 分別備份，未列入排名和特殊備註對局不修改。');">
+            <form method="post" onsubmit="return confirm('確定要用目前完整重算結果重建正式 RANK 嗎？\n\n系統會備份排名及對局，並在同一筆交易中重建績分與驗證起始分數。驗證失敗會自動回復。未列入排名和特殊備註對局不修改。');">
                 <input type="hidden" name="view" value="rating-tools"><input type="hidden" name="tool" value="review"><input type="hidden" name="action" value="rebuild_rank"><input type="hidden" name="csrf" value="<?= h($_SESSION['rank_rebuild_csrf'] ?? '') ?>">
                 <button class="btn danger" type="submit">一鍵重建正式台灣排名</button>
             </form>

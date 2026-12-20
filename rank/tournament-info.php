@@ -75,7 +75,7 @@ function saveTournamentInfo(PDO $db, array $change): void
         $stmt = $db->prepare('UPDATE UI_TOURNAMENT_EVENT SET 比賽資訊=? WHERE event_id=? AND 比賽資訊 <=> ?');
         $stmt->execute([$change['html'], $id, $event['比賽資訊']]);
         if (!$stmt->rowCount() && tournamentEvent($db, $id)['比賽資訊'] !== $change['html']) {
-            throw new RuntimeException('組別已儲存，但共用資訊已被更新。請重新核對。');
+            throw new RuntimeException('共用資訊已被更新，組別變更已取消。請重新核對。');
         }
     }
     if ($change['old'] && $change['old'] !== $id) syncEventLegacy($db, $change['old']);

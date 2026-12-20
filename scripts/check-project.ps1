@@ -210,7 +210,7 @@ if ($rnPage -match 'rank_github_actions_token|rn_sync_csrf|renjunet-sync.php') {
 }
 
 $ratingSource = Get-Content -Raw 'rank/lib/rating.php'
-foreach ($required in @('GAME_REBUILD_BACKUP', 'RANK_REBUILD_BACKUP', 'GAME_REBUILD_SCORES', 'rrGameStartRatings', 'RENAME TABLE')) {
+foreach ($required in @('GAME_REBUILD_BACKUP', 'RANK_REBUILD_BACKUP', 'GAME_REBUILD_SCORES', 'rrGameStartRatings', 'rankRequireCascades', '$db->rollBack()', '$db->commit()')) {
     if ($ratingSource -notmatch [regex]::Escape($required)) {
         throw "RANK/GAME synchronized rebuild is missing: $required"
     }

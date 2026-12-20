@@ -254,8 +254,7 @@ try {
             throw new RuntimeException('驗證碼失效，請重新整理頁面後再執行。');
         }
         require_once __DIR__ . '/lib/rating.php';
-        $rankCalculation = rrRecalculateHistory($MYSQL);
-        $rankRebuild = rrRebuildRankTable($MYSQL, $rankCalculation);
+        $rankRebuild = rrRebuildRankTable($MYSQL);
         $_SESSION['rank_rebuild_flash'] = '正式 RANK 已重建 ' . number_format((int)$rankRebuild['rows']) .
             ' 筆，同步更新 GAME 起始分數 ' . number_format((int)$rankRebuild['game_rows']) .
             ' 局；更新前資料保留在 ' . $rankRebuild['backup_table'] . ' 與 ' .
@@ -406,6 +405,10 @@ try {
             $input = $action === 'delete' ? [] : (array)($_POST['field'] ?? []);
             $key = $action === 'create' ? [] : decodeRowKey((string)($_POST['original'] ?? ''));
             if ($action !== 'create' && !isset($key['賽號'])) throw new RuntimeException('缺少原始賽號。');
+            require_once __DIR__ . '/transactions.php';
+            rankRequireCascades($MYSQL);
+            $MYSQL->beginTransaction();
+            $MYSQL->query('SELECT 賽號 FROM UI_TOURNAMENT FOR UPDATE')->closeCursor();
             $infoChange = tournamentInfoChange($MYSQL, $input, $key, $action === 'delete');
         }
 
@@ -479,7 +482,10 @@ try {
                 'INSERT INTO ' . qi(rankUiTable($table)) . ' (' . implode(',', $insertColumns) . ') VALUES (' . implode(',', $placeholders) . ')'
             );
             $stmtInsert->execute($params);
-            if ($table === 'TOURNAMENT') saveTournamentInfo($MYSQL, $infoChange);
+            if ($table === 'TOURNAMENT') {
+                saveTournamentInfo($MYSQL, $infoChange);
+                $MYSQL->commit();
+            }
             header('Location: ' . listUrl($view, $q, $searchField, ['created' => 1]));
             exit;
         }
@@ -558,7 +564,10 @@ try {
             } else {
                 $stmtUpdate->execute($params);
             }
-            if ($table === 'TOURNAMENT') saveTournamentInfo($MYSQL, $infoChange);
+            if ($table === 'TOURNAMENT') {
+                saveTournamentInfo($MYSQL, $infoChange);
+                $MYSQL->commit();
+            }
             header('Location: ' . listUrl($view, $q, $searchField, ['saved' => 1]));
             exit;
         }
@@ -578,7 +587,10 @@ try {
                 'DELETE FROM ' . qi(rankUiTable($table)) . ' WHERE ' . implode(' AND ', $where) . ' LIMIT 1'
             );
             $stmtDelete->execute($params);
-            if ($table === 'TOURNAMENT') saveTournamentInfo($MYSQL, $infoChange);
+            if ($table === 'TOURNAMENT') {
+                saveTournamentInfo($MYSQL, $infoChange);
+                $MYSQL->commit();
+            }
             header('Location: ' . listUrl($view, $q, $searchField, ['deleted' => 1]));
             exit;
         }
@@ -668,6 +680,7 @@ try {
         $error = '找不到指定的功能頁。';
     }
 } catch (Throwable $e) {
+    if (isset($MYSQL) && $MYSQL->inTransaction()) $MYSQL->rollBack();
     $error = $e->getMessage();
 }
 ?>

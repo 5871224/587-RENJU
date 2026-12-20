@@ -32,12 +32,16 @@
 	require_once dirname(__DIR__) . '/rank/swiss-table-render.php';
 	require_once dirname(__DIR__) . '/rank/swiss-group.php';
 
+	// 同一頁的組別、對局與段級使用同一份快照，避免改號時讀到不同場次。
+	$MYSQL->exec('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY');
+	$MYSQL->beginTransaction();
 	$statement = $MYSQL->prepare("SELECT E.event_id,E.賽標,T.戰績,E.比賽資訊
         FROM UI_TOURNAMENT T JOIN UI_TOURNAMENT_EVENT E ON E.event_id=T.event_id WHERE T.賽號=?");
 	$statement->execute([$TT]);
 	$R = $statement->fetchAll();
 
 	if (!$R) {
+		$MYSQL->commit();
 		echo '<p>找不到比賽。</p>';
 		return;
 	}
@@ -140,6 +144,7 @@ ORDER BY TT.賽號 ASC");
 	} catch (Throwable $e) {
 		echo '<div class="swiss-empty">戰績表讀取失敗。</div>';
 	}
+	$MYSQL->commit();
 	echo '</div>';
 	?>
 	</main>

@@ -260,8 +260,7 @@ function sriCheckTournamentColumns(PDO $db, array $values): void {
 }
 /**
  * 同一來源可以重複匯入：以 TOURNAMENT.戰績表 定位，刪除該賽號全部 GAME 後重建。
- * GAME / TOURNAMENT 是 MyISAM，沒有交易回滾能力；重匯先建立實體備份表，
- * 失敗時自動恢復，成功且筆數驗證後才刪除暫存備份。
+ * 同一交易內驗證對局，失敗時一併回復賽事、組別與對局。
  */
 function sriCommit(PDO $db, int $sourceId, string $database, array $snapshot, string $hash,
     array $map, int $tourNo, array $details, array $games, string $mode): array {
@@ -320,13 +319,13 @@ function sriCommit(PDO $db, int $sourceId, string $database, array $snapshot, st
     $lock->execute([$lockName]);
     if ((int)$lock->fetchColumn() !== 1) throw new RuntimeException('無法取得匯入鎖，請稍後再試。');
 
-    $backup = '';
-    $createdTour = false;
-    $deletedOldGames = false;
-    $linkChanged = false;
     $originalLink = null;
     $oldCount = 0;
     try {
+        require_once __DIR__ . '/transactions.php';
+        rankRequireCascades($db);
+        $db->beginTransaction();
+        $db->query('SELECT 賽號 FROM UI_TOURNAMENT FOR UPDATE')->fetchAll();
         // 在鎖內重新確認來源／目標的對應，避免重複匯入時誤選另一個賽號。
         $linked = sriExisting($db, $sourceId);
         if ($linked !== null) {
@@ -367,25 +366,14 @@ function sriCommit(PDO $db, int $sourceId, string $database, array $snapshot, st
         }
 
         if ($mode === 'existing') {
-            $backup = 'GAME_SCHED_BACKUP_' . $tourNo . '_' . bin2hex(random_bytes(5));
-            // 保留原始欄位和所有內容（包括棋譜、起始分等），失敗可原樣恢復。
-            $db->exec('CREATE TABLE ' . sriQ($backup) . ' LIKE ' . sriQ('GAME'));
-            require_once __DIR__ . '/lib/game-copy.php';
-            $gameColumns = rankGameCopyColumns($db);
-            $copy = $db->prepare('INSERT INTO ' . sriQ($backup) .
-                " ($gameColumns) SELECT $gameColumns FROM `GAME` WHERE tournament_id=?");
-            $copy->execute([$tourNo]);
-            $oldCount = (int)$db->query('SELECT COUNT(*) FROM ' . sriQ($backup))->fetchColumn();
-            $countSql = $db->prepare('SELECT COUNT(*) FROM ' . sriQ('UI_GAME') .
-                ' WHERE ' . sriQ('比賽') . '=?');
-            $countSql->execute([$tourNo]);
-            if ($oldCount !== (int)$countSql->fetchColumn()) {
-                throw new RuntimeException('舊 GAME 備份筆數不符，禁止刪除原資料。');
-            }
+            $previous = $db->prepare('SELECT round_number,player1_id,player2_id,game_id FROM GAME WHERE tournament_id=? FOR UPDATE');
+            $previous->execute([$tourNo]);
+            $oldGames = $previous->fetchAll(PDO::FETCH_ASSOC);
+            $oldCount = count($oldGames);
             if (isset($gameMeta['對局編號'])) {
                 // 只沿用原有完整鍵相同的編號，交換先後手屬於另一筆對局。
                 $ids = [];
-                foreach ($db->query('SELECT round_number,player1_id,player2_id,game_id FROM ' . sriQ($backup)) as $old) {
+                foreach ($oldGames as $old) {
                     $ids[$old['round_number']][(int)$old['player1_id']][$old['player2_id']] = $old['game_id'];
                 }
                 foreach ($prepared as $i => $game) {
@@ -394,7 +382,6 @@ function sriCommit(PDO $db, int $sourceId, string $database, array $snapshot, st
                 }
             }
             $delete = $db->prepare('DELETE FROM ' . sriQ('UI_GAME') . ' WHERE ' . sriQ('比賽') . '=?');
-            $deletedOldGames = true;
             $delete->execute([$tourNo]);
         } else {
             // Sched 以賽標匹配賽事，舊組別重匯不變更所屬賽事。
@@ -407,7 +394,6 @@ function sriCommit(PDO $db, int $sourceId, string $database, array $snapshot, st
             }
             if ($details['戰績'] === '') $details['戰績'] = null;
             sriInsert($db, 'TOURNAMENT', array_merge(['賽號' => $tourNo], $details));
-            $createdTour = true;
         }
 
         foreach ($prepared as $values) {
@@ -423,51 +409,12 @@ function sriCommit(PDO $db, int $sourceId, string $database, array $snapshot, st
             $update = $db->prepare('UPDATE ' . sriQ('UI_TOURNAMENT') . ' SET ' .
                 sriQ('戰績表') . '=? WHERE ' . sriQ('賽號') . '=?');
             $update->execute([(string)$sourceId, $tourNo]);
-            $linkChanged = true;
         }
-        if ($backup !== '') {
-            $db->exec('DROP TABLE ' . sriQ($backup));
-            $backup = '';
-        }
+        $db->commit();
         return ['tour_no' => $tourNo, 'count' => count($prepared),
             'old_count' => $oldCount, 'replaced' => $mode === 'existing'];
     } catch (Throwable $e) {
-        $restoreError = null;
-        try {
-            if ($deletedOldGames) {
-                // GAME 使用 MyISAM，不能依賴 rollBack；必須以實體備份還原。
-                $clean = $db->prepare('DELETE FROM ' . sriQ('UI_GAME') .
-                    ' WHERE ' . sriQ('比賽') . '=?');
-                $clean->execute([$tourNo]);
-                $db->exec("INSERT INTO `GAME` ($gameColumns) SELECT $gameColumns FROM " . sriQ($backup));
-                $verify = $db->prepare('SELECT COUNT(*) FROM ' . sriQ('UI_GAME') .
-                    ' WHERE ' . sriQ('比賽') . '=?');
-                $verify->execute([$tourNo]);
-                if ((int)$verify->fetchColumn() !== $oldCount) {
-                    throw new RuntimeException('回復舊 GAME 筆數不符。');
-                }
-            } elseif ($createdTour) {
-                $db->prepare('DELETE FROM ' . sriQ('UI_GAME') . ' WHERE ' .
-                    sriQ('比賽') . '=?')->execute([$tourNo]);
-                $db->prepare('DELETE FROM ' . sriQ('UI_TOURNAMENT') . ' WHERE ' .
-                    sriQ('賽號') . '=?')->execute([$tourNo]);
-            }
-            if ($linkChanged) {
-                $db->prepare('UPDATE ' . sriQ('UI_TOURNAMENT') . ' SET ' .
-                    sriQ('戰績表') . '=? WHERE ' . sriQ('賽號') . '=?')->execute([$originalLink, $tourNo]);
-            }
-            if ($backup !== '') {
-                $db->exec('DROP TABLE ' . sriQ($backup));
-                $backup = '';
-            }
-        } catch (Throwable $rollbackError) {
-            $restoreError = $rollbackError;
-        }
-        if ($restoreError !== null) {
-            throw new RuntimeException('Sched 匯入失敗，且還原 GAME 時發生錯誤：' .
-                $restoreError->getMessage() . '。備份表 ' . $backup .
-                ' 已保留，請勿再次匯入，先由管理員恢復資料。', 0, $e);
-        }
+        if ($db->inTransaction()) $db->rollBack();
         throw $e;
     } finally {
         try {
