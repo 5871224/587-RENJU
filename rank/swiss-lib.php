@@ -182,7 +182,7 @@ function swissFetchPromotions(PDO $db, int $tour): array {
 }
 
 function swissLoadTournament(PDO $db, int $tour): ?array {
-    $stmt = $db->prepare('SELECT `賽號`,`賽名`,`賽標`,`開始`,`結束`,`賽制` FROM `TOURNAMENT` WHERE `賽號`=? LIMIT 1');
+    $stmt = $db->prepare('SELECT t.賽號,t.賽名,e.賽標,t.開始,t.結束,t.賽制,t.event_id FROM TOURNAMENT t JOIN TOURNAMENT_EVENT e ON e.event_id=t.event_id WHERE t.賽號=? LIMIT 1');
     $stmt->execute([$tour]);
     $row = $stmt->fetch(PDO::FETCH_ASSOC);
     return $row ?: null;
@@ -196,9 +196,9 @@ function swissLoadGames(PDO $db, int $tour): array {
 
 function swissLoadDetailGames(PDO $db, array $tournament): array {
     $ids = [(int)$tournament['賽號']];
-    if (trim((string)$tournament['賽制']) === '挑戰賽' && trim((string)$tournament['賽標']) !== '') {
-        $stmt = $db->prepare("SELECT `賽號` FROM `TOURNAMENT` WHERE `賽制`='挑戰賽' AND `賽標`=? ORDER BY `開始`,`賽號`");
-        $stmt->execute([$tournament['賽標']]);
+    if (trim((string)$tournament['賽制']) === '挑戰賽' && !empty($tournament['event_id'])) {
+        $stmt = $db->prepare("SELECT `賽號` FROM `TOURNAMENT` WHERE `賽制`='挑戰賽' AND event_id=? ORDER BY `開始`,`賽號`");
+        $stmt->execute([$tournament['event_id']]);
         $ids = array_map('intval', $stmt->fetchAll(PDO::FETCH_COLUMN));
         if (!$ids) $ids = [(int)$tournament['賽號']];
     }

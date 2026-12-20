@@ -30,6 +30,15 @@ function rankPagedQuery(
     string $defaultOrder = ''
 ): array {
     $limit = 100;
+    // 賽事選單送出 ID，搜尋與排序仍使用賽標。
+    if ($table === 'TOURNAMENT') {
+        $columns = array_map(static fn($c) => $c === 'event_id' ? '賽標' : $c, $columns);
+        if ($searchField === 'event_id') $searchField = '賽標';
+        if (isset($filters['event_id'])) {
+            $filters['賽標'] = $filters['event_id'];
+            unset($filters['event_id']);
+        }
+    }
     $conditions = [];
     $args = [];
     $escapeLike = static fn(string $value): string => str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $value);

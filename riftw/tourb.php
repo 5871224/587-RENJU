@@ -32,27 +32,29 @@
 	require_once dirname(__DIR__) . '/rank/swiss-table-render.php';
 	require_once dirname(__DIR__) . '/rank/swiss-group.php';
 
-	$statement = $MYSQL->prepare("SELECT T.賽標,T.戰績,
-		(SELECT S.比賽資訊 FROM TOURNAMENT S WHERE S.賽標=T.賽標
-		 AND TRIM(S.比賽資訊) <> '' ORDER BY S.賽號 LIMIT 1) AS 比賽資訊
-		FROM TOURNAMENT T WHERE T.賽號=?");
+	$statement = $MYSQL->prepare("SELECT E.event_id,E.賽標,T.戰績,E.比賽資訊
+        FROM TOURNAMENT T JOIN TOURNAMENT_EVENT E ON E.event_id=T.event_id WHERE T.賽號=?");
 	$statement->execute([$TT]);
 	$R = $statement->fetchAll();
 
-	echo "<H2>" . $R[0]['賽標'] . "</H2>";
+	if (!$R) {
+		echo '<p>找不到比賽。</p>';
+		return;
+	}
+	echo "<H2>" . htmlspecialchars($R[0]['賽標'], ENT_QUOTES, 'UTF-8') . "</H2>";
 
 	$statement = $MYSQL->prepare("SELECT TT.賽號,TT.開始,TT.結束,TT.賽名,TT.賽標,COUNT(R.比賽)'人數',TT.局數,TT.棋譜,TT.戰績表
 FROM (SELECT T.賽號,T.賽名,T.賽標,T.開始,T.結束,T.棋譜,COUNT(G.比賽)'局數',T.戰績表
 FROM `TOURNAMENT` `T`
 LEFT OUTER JOIN `GAME` `G`
 ON T.賽號=G.比賽 AND G.備註 IS NULL
-WHERE T.賽標=?
+WHERE T.event_id=?
 GROUP BY T.賽號,T.賽名,T.賽標,T.開始,T.結束,T.棋譜,T.戰績表) `TT`
 LEFT OUTER JOIN `RANK` `R`
 ON TT.賽號=R.比賽
 GROUP BY TT.賽號,TT.開始,TT.結束,TT.賽名,TT.賽標,TT.局數,TT.棋譜,TT.戰績表
 ORDER BY TT.賽號 ASC");
-	$statement->execute([$R[0]['賽標']]);
+	$statement->execute([$R[0]['event_id']]);
 
 	echo "<div class='tourb-scroll'>";
 	echo "<TABLE class='rank'>";
@@ -93,15 +95,15 @@ ORDER BY TT.賽號 ASC");
 		echo '<div class="swiss-empty">歷史戰績讀取失敗。</div>';
 	}
 
-	// tourb.php?TOUR=賽號只用來定位賽標。一般賽制同賽標逐場顯示；挑戰賽則依賽標合併成一個區塊。
+	// tourb.php?TOUR=賽號只用來定位賽事。一般賽制同賽事逐場顯示；挑戰賽則依賽標合併成一個區塊。
 	echo '<div class="tourb-swiss">';
 	try {
 		$label = trim((string)($R[0]['賽標'] ?? ''));
 		if ($label === '') {
 			$swissTours = [(int)$TT];
 		} else {
-			$swissTourStmt = $MYSQL->prepare('SELECT `賽號` FROM `TOURNAMENT` WHERE `賽標`=? ORDER BY `賽號` ASC');
-			$swissTourStmt->execute([$label]);
+			$swissTourStmt = $MYSQL->prepare('SELECT `賽號` FROM `TOURNAMENT` WHERE event_id=? ORDER BY `賽號` ASC');
+			$swissTourStmt->execute([$R[0]['event_id']]);
 			$swissTours = array_map('intval', $swissTourStmt->fetchAll(PDO::FETCH_COLUMN));
 		}
 

@@ -281,13 +281,14 @@ function sriCommit(PDO $db, int $sourceId, string $database, array $snapshot, st
         foreach (['賽標', '賽名', '開始', '結束', '棋譜', '戰績', '戰績表', '地點', '規則', '賽制', '等級'] as $field) {
             if (!array_key_exists($field, $details)) throw new RuntimeException('缺少比賽欄位：' . $field);
         }
+        if (mb_strlen($details['賽標'], 'UTF-8') > 255) throw new RuntimeException('賽標不可超過 255 字。');
         if (trim((string)$details['賽標']) === '' || trim((string)$details['賽名']) === '') {
             throw new RuntimeException('賽標與賽名都不可空白。');
         }
         $start = (string)$details['開始'];
         $end = (string)$details['結束'];
         if (!sriDate($start) || !sriDate($end) || $end < $start) throw new RuntimeException('比賽開始／結束日期不正確。');
-        if (!preg_match('/^\d{6}$/', (string)$details['戰績'])) {
+        if ($details['戰績'] !== '' && !preg_match('/^\d{6}$/', (string)$details['戰績'])) {
             throw new RuntimeException('戰績請使用 YYMMDD 六位數日期格式。');
         }
         $level = filter_var($details['等級'], FILTER_VALIDATE_INT);
@@ -383,6 +384,15 @@ function sriCommit(PDO $db, int $sourceId, string $database, array $snapshot, st
             $deletedOldGames = true;
             $delete->execute([$tourNo]);
         } else {
+            // Sched 以賽標匹配賽事，舊組別重匯不變更所屬賽事。
+            $event = $db->prepare('SELECT event_id FROM TOURNAMENT_EVENT WHERE 賽標=?');
+            $event->execute([$details['賽標']]);
+            $details['event_id'] = $event->fetchColumn();
+            if (!$details['event_id']) {
+                $db->prepare('INSERT INTO TOURNAMENT_EVENT (賽標) VALUES (?)')->execute([$details['賽標']]);
+                $details['event_id'] = (int)$db->lastInsertId();
+            }
+            if ($details['戰績'] === '') $details['戰績'] = null;
             sriInsert($db, 'TOURNAMENT', array_merge(['賽號' => $tourNo], $details));
             $createdTour = true;
         }
@@ -562,7 +572,7 @@ if (isset($_SESSION['rank_sched_import_flash'])) {
 <link rel="stylesheet" href="../renju.css">
 <link rel="stylesheet" href="admin.css?v=20261024a">
 <link rel="stylesheet" href="sched-import.css?v=5">
-<script src="sched-import.js?v=4" defer></script>
+<script src="sched-import.js?v=5" defer></script>
 <link rel="stylesheet" href="table-tools.css?v=20261024a">
 </head>
 <body>
@@ -669,13 +679,18 @@ foreach ($games as $game):
 </div>
 <div id="sri-create-fields">
   <div class="sri-form-grid">
-    <label class="sri-field-wide">賽標 <input type="text" name="tour_title" value="<?= sriH($_POST['tour_title'] ?? $defaultTitle) ?>" required></label>
+    <datalist id="event-labels">
+    <?php foreach ($MYSQL->query('SELECT 賽標 FROM TOURNAMENT_EVENT ORDER BY event_id DESC') as $event): ?>
+        <option value="<?= sriH($event['賽標']) ?>"></option>
+    <?php endforeach; ?>
+    </datalist>
+    <label class="sri-field-wide">賽標（選擇既有賽事或填入新賽標）<input type="text" list="event-labels" maxlength="255" name="tour_title" value="<?= sriH($_POST['tour_title'] ?? $defaultTitle) ?>" required></label>
     <label class="sri-field-wide">賽名 <input type="text" name="tour_name" value="<?= sriH($_POST['tour_name'] ?? $defaultName) ?>" required></label>
     <label>開始日期 <input type="date" name="start_date" id="sri-start-date" value="<?= sriH($_POST['start_date'] ?? $start) ?>" required></label>
     <label>結束日期 <input type="date" name="end_date" value="<?= sriH($_POST['end_date'] ?? $end) ?>" required></label>
     <label>比賽等級 <select name="level"><?php for ($i = 0; $i <= 6; $i++): ?><option value="<?= $i ?>" <?= (string)($_POST['level'] ?? '0') === (string)$i ? 'selected' : '' ?>><?= $i ?><?= $i === 0 ? '（不計等級分）' : '' ?></option><?php endfor; ?></select></label>
     <label>棋譜 <input type="text" name="record_link" value="<?= sriH($_POST['record_link'] ?? '') ?>"></label>
-    <label>戰績 <input type="text" name="score_link" id="sri-score-link" value="<?= sriH($_POST['score_link'] ?? (sriDate($start) ? substr(str_replace('-', '', $start), 2) : '')) ?>" placeholder="YYMMDD" inputmode="numeric" pattern="[0-9]{6}" required></label>
+    <label>歷史戰績（選填） <input type="text" name="score_link" value="<?= sriH($_POST['score_link'] ?? '') ?>" placeholder="YYMMDD" inputmode="numeric" pattern="[0-9]{6}"></label>
     <label>戰績表（Sched 編號） <input type="text" name="schedule_link" value="<?= (int)$sourceId ?>" readonly></label>
     <label>地點 <input type="text" name="venue" value="<?= sriH($_POST['venue'] ?? '') ?>"></label>
     <label>規則 <input type="text" name="rule_name" list="sri-rule-options" value="<?= sriH($_POST['rule_name'] ?? '') ?>" autocomplete="off"></label>

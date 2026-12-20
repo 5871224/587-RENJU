@@ -24,6 +24,7 @@ function inputTypeForColumn(string $type): string {
 }
 function adminColumnLabel(string $table, string $column): string { return $column; }
 function siteContentFieldOptions(string $table, string $column): ?array {
+    if ($table === 'TOURNAMENT' && $column === 'event_id') return [''=>'請選擇賽事', 7=>'測試賽事'];
     if ($column === 'is_visible') return ['1' => '顯示', '0' => '隱藏'];
     if ($table === 'SITE_NOTICE' && $column === 'type') return ['UPDATE' => '更新', 'TOURNAMENT' => '比賽'];
     if ($table === 'SITE_RESOURCE' && $column === 'category') return ['learning' => '學習', 'playing' => '下棋'];
@@ -33,7 +34,7 @@ function siteContentFieldOptions(string $table, string $column): ?array {
 
 $views = [
     'players' => ['PLAYER', ['代號' => 'int', '姓名' => 'varchar(80)', '國家' => 'varchar(80)']],
-    'tournaments' => ['TOURNAMENT', ['賽號' => 'int', '賽標' => 'text', '賽名' => 'varchar(100)', '開始' => 'date', '結束' => 'date', '比賽資訊' => 'mediumtext']],
+    'tournaments' => ['TOURNAMENT', ['賽號' => 'int', 'event_id' => 'int', '賽名' => 'varchar(100)', '開始' => 'date', '結束' => 'date', '比賽資訊' => 'mediumtext']],
     'games' => ['GAME', ['序號' => 'int', '比賽' => 'int', 'P1' => 'int', 'P2' => 'int']],
     'ranking' => ['RANK', ['序號' => 'int', '比賽' => 'int', '代號' => 'int', '績分' => 'decimal(9,2)']],
     'den' => ['DEN', ['序號' => 'int', '代號' => 'int', '日期' => 'date']],
@@ -103,6 +104,7 @@ foreach ($views as $view => [$table, $types]) {
     assertInline($loaded !== false, "HTML render failed: {$view}");
     $xpath = new DOMXPath($dom);
     if ($table === 'TOURNAMENT') {
+        assertInline($xpath->query('//select[@name="field[event_id]"]/option[@value="7"]')->length === 1, 'Missing event selector');
         assertInline($xpath->query('//textarea[@name="field[比賽資訊]"]')->length === 1, 'Missing tournament information textarea');
         assertInline($xpath->query('//th[@data-column="比賽資訊"][@data-input-type="textarea"]')->length === 1, 'Missing inline tournament editor');
         assertInline($xpath->query('//table[@data-site-csrf="mock-csrf"]')->length === 1, 'Missing tournament edit CSRF token');

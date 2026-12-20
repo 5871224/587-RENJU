@@ -15,6 +15,7 @@ function qi(string $identifier): string {
 }
 function encodeRowKey(array $row, array $primaryKeys): string {
     $key = [];
+    if (isset($row['event_id'])) $key['event_id'] = (int)$row['event_id'];
     if (array_key_exists('比賽資訊', $row)) $key['infoHash'] = hash('sha256', trim((string)$row['比賽資訊']));
     foreach ($primaryKeys as $column) $key[$column] = $row[$column] ?? null;
     return rtrim(strtr(base64_encode(json_encode($key, JSON_UNESCAPED_UNICODE)), '+/', '-_'), '=');
@@ -58,6 +59,7 @@ function listUrl(string $view, string $q = '', string $searchField = '', array $
     return '?' . http_build_query($params, '', '&', PHP_QUERY_RFC3986);
 }
 function adminColumnLabel(string $table, string $column): string {
+    if ($table === 'TOURNAMENT' && $column === 'event_id') return '所屬賽事';
     if ($table === 'SITE_RESOURCE') {
         return ['id'=>'編號','category'=>'分類','title'=>'名稱','url'=>'連結網址','language'=>'語言','description_html'=>'介紹','sort_order'=>'排序','is_visible'=>'顯示'][$column] ?? $column;
     }
@@ -97,6 +99,7 @@ function siteNoticeFieldOptions(string $column): ?array {
     return $options[$column] ?? null;
 }
 function siteContentFieldOptions(string $table, string $column): ?array {
+    if ($table === 'TOURNAMENT' && $column === 'event_id') return $GLOBALS['eventOptions'];
     if ($table === 'SITE_NOTICE') return siteNoticeFieldOptions($column);
     if ($column === 'is_visible' && in_array($table, ['SITE_RESOURCE', 'SITE_RULE_ITEM'], true)) return ['1'=>'顯示','0'=>'隱藏'];
     if ($table === 'SITE_RESOURCE' && $column === 'category') return ['learning'=>'學習網站','playing'=>'下棋網站'];
@@ -267,6 +270,11 @@ try {
             $columnMeta[$meta['Field']] = $meta;
             if (($meta['Key'] ?? '') === 'PRI') $primaryKeys[] = $meta['Field'];
         }
+        if ($table === 'TOURNAMENT') {
+            $eventOptions = [''=>'請選擇賽事'] + $MYSQL->query('SELECT event_id, 賽標 FROM TOURNAMENT_EVENT ORDER BY event_id DESC')->fetchAll(PDO::FETCH_KEY_PAIR);
+            $columns = ['賽號','event_id','賽名','開始','結束','棋譜','戰績','比賽資訊','戰績表','等級','地點','規則','賽制'];
+            if ($searchField === '賽標') $searchField = 'event_id';
+        }
         if ($table === 'SITE_RULE_ITEM') $columns = ['id','page_slug','title','content_text','sort_order','is_visible'];
         if (!$primaryKeys && $table === 'SUMMARY' && isset($columnMeta['序號'])) $primaryKeys[] = '序號';
         if (!$primaryKeys) throw new RuntimeException($table . ' 沒有主鍵，無法安全修改資料。');
@@ -407,7 +415,7 @@ try {
             $input = $action === 'delete' ? [] : (array)($_POST['field'] ?? []);
             $key = $action === 'create' ? [] : decodeRowKey((string)($_POST['original'] ?? ''));
             if ($action !== 'create' && !isset($key['賽號'])) throw new RuntimeException('缺少原始賽號。');
-            $infoChange = tournamentInfoChange($MYSQL, $input, $key);
+            $infoChange = tournamentInfoChange($MYSQL, $input, $key, $action === 'delete');
         }
 
         if ($action === 'create') {
@@ -451,11 +459,16 @@ try {
                     'SELECT COALESCE(MAX(' . qi('序號') . '),0)+1 FROM ' . qi($table)
                 )->fetchColumn());
             }
-            if ($table === 'TOURNAMENT') unset($fields['比賽資訊']);
+            if ($table === 'TOURNAMENT') {
+                $fields['event_id'] = $infoChange['event']['event_id'];
+                $fields['賽標'] = $infoChange['event']['賽標'];
+                unset($fields['比賽資訊']);
+                $writeColumns = array_merge($columns, ['賽標']);
+            }
             $insertColumns = [];
             $placeholders = [];
             $params = [];
-            foreach ($columns as $column) {
+            foreach ($writeColumns ?? $columns as $column) {
                 $meta = $columnMeta[$column] ?? [];
                 $raw = $fields[$column] ?? '';
                 if (($meta['Extra'] ?? '') === 'auto_increment' && (string)$raw === '') continue;
@@ -497,11 +510,14 @@ try {
             if (in_array($table, ['SITE_RESOURCE','SITE_RULE_ITEM'], true)) unset($fields['sort_order']);
             if ($table === 'TOURNAMENT') {
                 unset($fields['比賽資訊']);
-                if ($infoChange['departed']) $fields['比賽資訊'] = '';
+                $fields['event_id'] = $infoChange['event']['event_id'];
+                $fields['賽標'] = $infoChange['event']['賽標'];
+                if ($infoChange['old'] !== (int)$fields['event_id']) $fields['比賽資訊'] = '';
+                $writeColumns = array_merge($columns, ['賽標']);
             }
             $sets = [];
             $params = [];
-            foreach ($columns as $column) {
+            foreach ($writeColumns ?? $columns as $column) {
                 if (!array_key_exists($column, $fields)) continue;
                 $value = $fields[$column];
                 if ($table === 'SITE_NOTICE' && !is_array($value)) {
@@ -687,8 +703,9 @@ try {
                 <a class="btn primary" data-rank-create-trigger href="<?= h(listUrl($view, $q, $searchField, ['new' => 1])) ?>">＋ 新增</a>
                 <?php if ($view === 'games'): ?><a class="btn" href="renjunet-game-import.php">從 RenjuNet 匯入棋譜</a><?php endif; ?>
                 <?php if ($view === 'tournaments'): ?>
+                <a class="btn" href="events.php">賽事管理</a>
                 <a class="btn" href="tournament-result.php">歷史戰績 HTML</a>
-                <span>比賽資訊可填 HTML，同賽標共用。清空後顯示原有歷史戰績。</span>
+                <span>新增組別前請先建立賽事。比賽資訊由同一賽事共用，留空沿用歷史戰績。</span>
                 <a class="btn" href="sched-import.php">從 Sched 匯入比賽</a>
                 <a class="btn" href="player-transfer.php">轉移棋手</a>
                 <details class="shift-tool">
