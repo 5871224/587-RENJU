@@ -281,9 +281,9 @@ function sriCommit(PDO $db, int $sourceId, string $database, array $snapshot, st
         foreach (['賽標', '賽名', '開始', '結束', '棋譜', '戰績', '戰績表', '地點', '規則', '賽制', '等級'] as $field) {
             if (!array_key_exists($field, $details)) throw new RuntimeException('缺少比賽欄位：' . $field);
         }
-        if (mb_strlen($details['賽標'], 'UTF-8') > 255) throw new RuntimeException('賽標不可超過 255 字。');
+        if (mb_strlen($details['賽標'], 'UTF-8') > 255) throw new RuntimeException('賽事名稱不可超過 255 字。');
         if (trim((string)$details['賽標']) === '' || trim((string)$details['賽名']) === '') {
-            throw new RuntimeException('賽標與賽名都不可空白。');
+            throw new RuntimeException('賽事名稱與比賽組別都不可空白。');
         }
         $start = (string)$details['開始'];
         $end = (string)$details['結束'];
@@ -593,7 +593,7 @@ if (isset($_SESSION['rank_sched_import_flash'])) {
     <button class="btn primary" type="submit">讀取並核對</button>
     <?php if ($snapshot): ?>
       <span class="sri-source-details" aria-live="polite">
-        <span>比賽名稱：<strong><?= sriH($eventName) ?></strong></span>
+        <span>賽事名稱：<strong><?= sriH($eventName) ?></strong></span>
         <span>組別：<strong><?= sriH($groupName !== '' ? $groupName : '未設定') ?></strong></span>
       </span>
       <a href="<?= sriH('/Sched/game.html?id=' . (int)$sourceId) ?>" target="_blank" rel="noopener noreferrer">查看來源戰績 ↗</a>
@@ -684,8 +684,8 @@ foreach ($games as $game):
         <option value="<?= sriH($event['賽標']) ?>"></option>
     <?php endforeach; ?>
     </datalist>
-    <label class="sri-field-wide">賽標（選擇既有賽事或填入新賽標）<input type="text" list="event-labels" maxlength="255" name="tour_title" value="<?= sriH($_POST['tour_title'] ?? $defaultTitle) ?>" required></label>
-    <label class="sri-field-wide">賽名 <input type="text" name="tour_name" value="<?= sriH($_POST['tour_name'] ?? $defaultName) ?>" required></label>
+    <label class="sri-field-wide">賽事名稱（選擇既有賽事或填入新賽事名稱）<input type="text" list="event-labels" maxlength="255" name="tour_title" value="<?= sriH($_POST['tour_title'] ?? $defaultTitle) ?>" required></label>
+    <label class="sri-field-wide">比賽組別 <input type="text" name="tour_name" value="<?= sriH($_POST['tour_name'] ?? $defaultName) ?>" required></label>
     <label>開始日期 <input type="date" name="start_date" id="sri-start-date" value="<?= sriH($_POST['start_date'] ?? $start) ?>" required></label>
     <label>結束日期 <input type="date" name="end_date" value="<?= sriH($_POST['end_date'] ?? $end) ?>" required></label>
     <label>比賽等級 <select name="level"><?php for ($i = 0; $i <= 6; $i++): ?><option value="<?= $i ?>" <?= (string)($_POST['level'] ?? '0') === (string)$i ? 'selected' : '' ?>><?= $i ?><?= $i === 0 ? '（不計等級分）' : '' ?></option><?php endfor; ?></select></label>

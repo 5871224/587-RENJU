@@ -304,7 +304,7 @@ function swissRenderCross(array $data, array $opt): string {
 function swissRenderGameList(array $games, array $opt, array $gameMap = []): string {
     if (!$games) return '<div class="swiss-empty">沒有可顯示的對局明細。</div>';
     $prefix = (string)($opt['player_prefix'] ?? '');
-    $html = '<div class="swiss-scroll"><table class="game-list"><thead><tr><th>輪次</th><th>等級分</th><th>棋手</th><th>結果</th><th>棋手</th><th>等級分</th></tr></thead><tbody>';
+    $html = '<div class="swiss-scroll"><table class="game-list"><thead><tr><th>輪次</th><th>等級分</th><th>棋士</th><th>結果</th><th>棋士</th><th>等級分</th></tr></thead><tbody>';
 
     foreach ($games as $g) {
         $s1 = (float)$g['勝負'];

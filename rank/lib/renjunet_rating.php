@@ -451,9 +451,9 @@ function rnEloRecalculate(PDO $db): array
             $db->exec('DELETE FROM `RENJUNET_ELO`');
             $db->exec('INSERT INTO `RENJUNET_ELO` (`tournament_id`,`tournament_date`,`player_id`,`rating_before`,`rating_after`,`games_before`,`games_after`,`wins`,`draws`,`losses`,`total_wins`,`total_draws`,`total_losses`,`run_id`,`calculated_at`) SELECT `tournament_id`,`tournament_date`,`player_id`,`rating_before`,`rating_after`,`games_before`,`games_after`,`wins`,`draws`,`losses`,`total_wins`,`total_draws`,`total_losses`,`run_id`,`calculated_at` FROM `RENJUNET_ELO_BUILD`');
             $db->exec('DELETE FROM `RENJUNET_ELO_BUILD`');
-            $message="歷史 RIF Elo 重算成功（以 1999-07-15 官方 RIF rating list 的 {$seedCount} 位已核對棋手為 seed；其後依 GA1997 provisional/established 規則逐賽事計算；歷史 Elo 無固定 1900 初始分）";
+            $message="歷史 RIF Elo 重算成功（以 1999-07-15 官方 RIF rating list 的 {$seedCount} 位已核對棋士為 seed；其後依 GA1997 provisional/established 規則逐賽事計算；歷史 Elo 無固定 1900 初始分）";
             if ($excluded>0) $message.="；排除 {$excluded} 場非 Renju 的 rated 比賽";
-            if ($skippedGames>0) $message.="；略過 {$skippedGames} 局無效棋手資料";
+            if ($skippedGames>0) $message.="；略過 {$skippedGames} 局無效棋士資料";
             if ($undated>0) $message.="；另有 {$undated} 場缺少日期未納入";
             $message.='。';
             $finish=$db->prepare("UPDATE `RENJUNET_ELO_RUN` SET `finished_at`=NOW(),`status`='success',`tournament_count`=?,`game_count`=?,`row_count`=?,`player_count`=?,`message`=? WHERE `id`=?");

@@ -58,7 +58,7 @@ ORDER BY TT.賽號 ASC");
 
 	echo "<div class='tourb-scroll'>";
 	echo "<TABLE class='rank'>";
-	echo "<TR><TH>序號</TH><TH>開始</TH><TH>結束</TH><TH>比賽</TH><TH>人數</TH><TH>局數</TH><TH>棋譜</TH><TH>戰績表</TH></TR>";
+	echo "<TR><TH>賽號</TH><TH>開始</TH><TH>結束</TH><TH>比賽組別</TH><TH>人數</TH><TH>局數</TH><TH>棋譜</TH><TH>戰績表</TH></TR>";
 
 	$DATA = "";
 	foreach ($statement as $row) {

@@ -23,7 +23,7 @@ GROUP BY TT.賽號,TT.賽名,TT.開始,TT.結束
 
 
 ECHO "<TABLE class='rank'><colgroup><col width='50'><col width='100'><col width='100'><col width='320'><col width='50'><col width='50'><col width='60'></colgroup>";
-ECHO "<TR><TH>序號</TH><TH>開始</TH><TH>結束</TH><TH>比賽</TH><TH>人數</TH><TH>局數</TH><TH>棋譜</TH></TR>";
+ECHO "<TR><TH>賽號</TH><TH>開始</TH><TH>結束</TH><TH>比賽組別</TH><TH>人數</TH><TH>局數</TH><TH>棋譜</TH></TR>";
 
 foreach($statement as $row){
 	if ($row['棋譜']>0){

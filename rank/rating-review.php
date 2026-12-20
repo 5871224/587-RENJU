@@ -121,7 +121,7 @@ try {
     [$tourRows,$tourPage,$tourPages,$tourTotal]=rrReviewPage($historyTours,max(1,(int)($_GET['tour_page']??1)),$perPage);
     [$detailRows,$rowPage,$rowPages,$rowTotal]=rrReviewPage($historyRows,max(1,(int)($_GET['row_page']??1)),$perPage);
 ?>
-    <div class="rr-note"><strong>外國棋手</strong>使用該台灣比賽開始日前最後一筆 RenjuNet 歷史 Elo；重算時會將本場起始績分寫回 GAME.P1分／P2分，供棋士歷程及戰績表直接顯示。</div>
+    <div class="rr-note"><strong>外國棋士</strong>使用該台灣比賽開始日前最後一筆 RenjuNet 歷史 Elo；重算時會將本場起始績分寫回 GAME.P1分／P2分，供棋士歷程及戰績表直接顯示。</div>
     <div class="rr-cards">
         <div class="rr-card"><div class="label">重算資料列</div><div class="value"><?= number_format((int)($summary['computed_rows']??0)) ?></div></div>
         <div class="rr-card"><div class="label">舊 RANK 資料列</div><div class="value"><?= number_format((int)($summary['current_rows']??0)) ?></div></div>

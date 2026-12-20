@@ -59,9 +59,9 @@ function swissRenderHistoryModal(array $data): string {
     $html .= '<div class="swiss-modal-backdrop" data-modal-close></div><div class="swiss-modal-panel" role="dialog" aria-modal="true">';
     $html .= '<div class="swiss-modal-head"><div><h2>新增歷程</h2><div class="swiss-modal-subtitle">' . swissH($data['tournament']['賽名']) . '</div></div><button type="button" class="swiss-modal-x" data-modal-close aria-label="關閉">×</button></div>';
     $html .= '<div class="swiss-modal-error" hidden></div>';
-    if (!$eligible) $html .= '<div class="swiss-modal-note">本場比賽的棋手都已經存在歷程紀錄，沒有可新增的棋手。</div>';
+    if (!$eligible) $html .= '<div class="swiss-modal-note">本場比賽的棋士都已經存在歷程紀錄，沒有可新增的棋士。</div>';
     $html .= '<form class="swiss-edit swiss-modal-form" method="post" action="swiss-history-add.php"><input type="hidden" name="TOUR" value="' . $tour . '">';
-    $html .= '<div class="swiss-modal-table"><table><thead><tr><th>棋手</th><th>摘要</th><th>頭銜</th><th>操作</th></tr></thead><tbody data-row-container>';
+    $html .= '<div class="swiss-modal-table"><table><thead><tr><th>棋士</th><th>摘要</th><th>頭銜</th><th>操作</th></tr></thead><tbody data-row-container>';
     foreach ($defaults as $i => $row) $html .= swissHistoryRow($eligible, $i, $row);
     $html .= '</tbody></table></div>';
     $html .= '<template data-row-template>' . swissHistoryRow($eligible, 99999, ['player'=>0,'summary'=>'','title'=>'']) . '</template>';
@@ -150,11 +150,11 @@ function swissRenderDenModal(array $data): string {
     $html = '<div class="swiss-modal" id="swiss-den-modal-' . $tour . '" data-modal-kind="den" data-tour="' . $tour . '" aria-hidden="true">';
     $html .= '<div class="swiss-modal-backdrop" data-modal-close></div><div class="swiss-modal-panel swiss-modal-wide" role="dialog" aria-modal="true">';
     $html .= '<div class="swiss-modal-head"><div><h2>新增段級</h2><div class="swiss-modal-subtitle">' . swissH($data['tournament']['賽名']) . '</div></div><button type="button" class="swiss-modal-x" data-modal-close aria-label="關閉">×</button></div>';
-    if ($roundCount > 0) $html .= '<div class="swiss-modal-note">預設列出升段分 ≥ ' . $roundCount . ' × 0.7 = ' . swissH(swissFmt($threshold)) . ' 的棋手；已在本場有段級紀錄的棋手不再列出。</div>';
+    if ($roundCount > 0) $html .= '<div class="swiss-modal-note">預設列出升段分 ≥ ' . $roundCount . ' × 0.7 = ' . swissH(swissFmt($threshold)) . ' 的棋士；已在本場有段級紀錄的棋士不再列出。</div>';
     else $html .= '<div class="swiss-modal-note">本場沒有可計算的比賽輪數，可按「新增列」自行選擇。</div>';
     $html .= '<div class="swiss-modal-error" hidden></div>';
     $html .= '<form class="swiss-edit swiss-modal-form" method="post" action="swiss-den-add.php"><input type="hidden" name="TOUR" value="' . $tour . '">';
-    $html .= '<div class="swiss-modal-table"><table class="den-modal-table"><thead><tr><th>棋手</th><th>升段分</th><th>段級</th><th>原因</th><th>操作</th></tr></thead><tbody data-row-container>';
+    $html .= '<div class="swiss-modal-table"><table class="den-modal-table"><thead><tr><th>棋士</th><th>升段分</th><th>段級</th><th>原因</th><th>操作</th></tr></thead><tbody data-row-container>';
     foreach ($defaults as $i => $row) $html .= swissDenRow($data, $eligible, $i, $row);
     $html .= '</tbody></table></div><template data-row-template>' . swissDenRow($data, $eligible, 99999, ['player'=>0,'promotion'=>'','rank'=>'初段','reason'=>'']) . '</template>';
     $html .= '<div class="swiss-modal-actions swiss-row-actions"><button type="button" class="swiss-btn" data-add-row' . (!$eligible ? ' disabled' : '') . '>新增列</button><div class="swiss-modal-action-right"><button type="button" class="swiss-btn" data-modal-close>取消</button><button class="swiss-modal-primary" type="submit"' . (!$eligible ? ' disabled' : '') . '>新增段級</button></div></div>';

@@ -43,7 +43,7 @@ $(document).ready(function(){
 <p>依 VATA 排名，初段水準約為 2000。若勝率為 70%，兩人的分差為：</p>
 <span class="rule-formula">400 × log[10]( ( 1 / 70% ) - 1 ) = 147.19</span>
 <p>因此各規則的分數差距取整數 150。</p>
-<p>對手為外國棋手時，依世界排名該場比賽的賽後績分作為對手績分。</p>
+<p>對手為外國棋士時，依世界排名該場比賽的賽後績分作為對手績分。</p>
 <p>世界排名網站：<a target="_blank" rel="noopener noreferrer" href="http://renjuoffline.com/renju-rating/">Renju Offline Rating</a></p>
 </section>
 

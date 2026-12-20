@@ -90,7 +90,7 @@ ORDER BY R.績分 DESC");
 
   echo "<H2 class='rank-heading'>台灣排名 <input type='button' id='datepicker' value='" . $YY . "' aria-label='選擇排名日期'></H2><a href='rankrule.php'>計算方式</a><BR />";
   echo "<TABLE class='rank'><colgroup><col width='50'><col width='100'><col width='60'><col width='50'><col width='50'><col width='50'><col width='60'><col width='80'></colgroup>";
-  echo "<TR><TH>排名</TH><TH>選手</TH><TH>績分</TH><TH>勝</TH><TH>和</TH><TH>負</TH><TH>局數</TH><TH>段級位</TH></TR>";
+  echo "<TR><TH>排名</TH><TH>棋士</TH><TH>績分</TH><TH>勝</TH><TH>和</TH><TH>負</TH><TH>局數</TH><TH>段級</TH></TR>";
   $S = 1;
   foreach ($statement as $row) {
     echo "<TR><TD>" . $S . "</TD><TD><a href='player.php?PLAYER=" . $row['代號'] . "'>" . $row['姓名'] . "</a></TD>" . ratingCell($row['績分']) . "<TD>" . $row['勝'] . "</TD><TD>" . $row['和'] . "</TD><TD>" . $row['負'] . "</TD><TD>" . $row['對局數'] . "</TD><TD>" . $row['段位'] . "</TD></TR>";
@@ -112,7 +112,7 @@ ORDER BY R.績分 DESC");
 
   echo "<BR/><H2>對局數未滿15局</H2>";
   echo "<TABLE class='rank'><colgroup><col width='100'><col width='60'><col width='50'><col width='50'><col width='50'><col width='60'><col width='80'></colgroup>";
-  echo "<TR><TH>選手</TH><TH>績分</TH><TH>勝</TH><TH>和</TH><TH>負</TH><TH>局數</TH><TH>段級位</TH></TR>";
+  echo "<TR><TH>棋士</TH><TH>績分</TH><TH>勝</TH><TH>和</TH><TH>負</TH><TH>局數</TH><TH>段級</TH></TR>";
   foreach ($statement as $row) {
     echo "<TR><TD><a href='player.php?PLAYER=" . $row['代號'] . "'>" . $row['姓名'] . "</a></TD>" . ratingCell($row['績分']) . "<TD>" . $row['勝'] . "</TD><TD>" . $row['和'] . "</TD><TD>" . $row['負'] . "</TD><TD>" . $row['對局數'] . "</TD><TD>" . $row['段位'] . "</TD></TR>";
   }
@@ -128,9 +128,9 @@ LEFT OUTER JOIN (SELECT A.* FROM `UI_DEN` `A` RIGHT OUTER JOIN (SELECT 代號,MA
 WHERE P.顯示=1 AND T.G<=IFNULL((SELECT MAX(賽號) FROM `UI_TOURNAMENT` WHERE 結束<='" . $Y5 . "'),0)
 ORDER BY R.績分 DESC");
 
-  echo "<BR/><H2>五年未參賽棋手</H2>";
+  echo "<BR/><H2>五年未參賽棋士</H2>";
   echo "<TABLE class='rank'><colgroup><col width='100'><col width='60'><col width='50'><col width='50'><col width='50'><col width='60'><col width='80'></colgroup>";
-  echo "<TR><TH>選手</TH><TH>績分</TH><TH>勝</TH><TH>和</TH><TH>負</TH><TH>局數</TH><TH>段級位</TH></TR>";
+  echo "<TR><TH>棋士</TH><TH>績分</TH><TH>勝</TH><TH>和</TH><TH>負</TH><TH>局數</TH><TH>段級</TH></TR>";
   foreach ($statement as $row) {
     echo "<TR><TD><a href='player.php?PLAYER=" . $row['代號'] . "'>" . $row['姓名'] . "</a></TD>" . ratingCell($row['績分']) . "<TD>" . $row['勝'] . "</TD><TD>" . $row['和'] . "</TD><TD>" . $row['負'] . "</TD><TD>" . $row['對局數'] . "</TD><TD>" . $row['段位'] . "</TD></TR>";
   }

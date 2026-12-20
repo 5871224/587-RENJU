@@ -21,7 +21,7 @@
     <?php
 
     require_once 'login.php';
-    echo "<H1>歷年比賽</H1><a href='games.htm'>比賽介紹</a>　<a target='_blank' href='https://www.facebook.com/pg/renjutw/photos/?ref=page_internal'>比賽剪影</a>";
+    echo "<H1>歷年賽事</H1><a href='games.htm'>比賽介紹</a>　<a target='_blank' href='https://www.facebook.com/pg/renjutw/photos/?ref=page_internal'>比賽剪影</a>";
 
     // 人數直接依 GAME 中實際出現的不同棋手計算，不再依賴 RANK 是否已重建。
     // 相同賽標若包含多個賽號，同一棋手只計一次；局數則獨立彙總，避免 join 後被人數倍增。
@@ -66,7 +66,7 @@ GROUP BY T.event_id, E.`賽標`, P.`人數`, GC.`局數`
 ORDER BY `開始` DESC, `結束` DESC");
 
     echo "<TABLE class='rank'>";
-    echo "<TR><TH>開始日期</TH><TH>比賽</TH><TH>人數</TH><TH>局數</TH></TR>";
+    echo "<TR><TH>開始日期</TH><TH>賽事</TH><TH>人數</TH><TH>局數</TH></TR>";
 
     $DATA = "";
     foreach ($statement as $row) {

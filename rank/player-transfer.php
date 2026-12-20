@@ -73,7 +73,7 @@ function ptCheck(PDO $db, int $sourceTour, int $targetTour, string $rawNames): a
         $result['errors'][] = '原本賽號與轉移賽號不可相同。';
     }
     if (!$names) {
-        $result['errors'][] = '請至少輸入一個棋手姓名。';
+        $result['errors'][] = '請至少輸入一個棋士姓名。';
         return $result;
     }
     if ($duplicateLines) {
@@ -176,7 +176,7 @@ function ptCheck(PDO $db, int $sourceTour, int $targetTour, string $rawNames): a
         $targetRankNames[] = trim((string)($row['姓名'] ?? '')) ?: ('代號 ' . (int)$row['代號']);
     }
     if ($targetRankNames && $result['counts']['RANK'] > 0) {
-        $result['errors'][] = '轉移賽號已有這些棋手的 RANK 紀錄：' . implode('、', array_values(array_unique($targetRankNames))) . '。';
+        $result['errors'][] = '轉移賽號已有這些棋士的 RANK 紀錄：' . implode('、', array_values(array_unique($targetRankNames))) . '。';
     }
 
     $stmtTargetGames = $db->prepare(
@@ -185,7 +185,7 @@ function ptCheck(PDO $db, int $sourceTour, int $targetTour, string $rawNames): a
     $stmtTargetGames->execute(array_merge([$targetTour], $ids, $ids));
     $targetGames = (int)$stmtTargetGames->fetchColumn();
     if ($targetGames > 0) {
-        $result['warnings'][] = '轉移賽號目前已有名單棋手相關 GAME 紀錄 ' . $targetGames . ' 筆；不會因此阻擋，但請確認這是預期資料。';
+        $result['warnings'][] = '轉移賽號目前已有名單棋士相關 GAME 紀錄 ' . $targetGames . ' 筆；不會因此阻擋，但請確認這是預期資料。';
     }
 
     $result['name_ok'] = !array_filter($result['errors'], static function ($error) {
@@ -271,7 +271,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $error = '資料在正式轉移前重新檢查時未通過，未修改任何資料。';
             } else {
                 $affected = ptTransfer($MYSQL, $check);
-                $_SESSION['player_transfer_flash'] = '棋手轉移完成：賽號 ' . $sourceTour . ' → ' . $targetTour . '；GAME ' . $affected['GAME'] . ' 筆、RANK ' . $affected['RANK'] . ' 筆、DEN ' . $affected['DEN'] . ' 筆、SUMMARY ' . $affected['SUMMARY'] . ' 筆。';
+                $_SESSION['player_transfer_flash'] = '棋士轉移完成：賽號 ' . $sourceTour . ' → ' . $targetTour . '；GAME ' . $affected['GAME'] . ' 筆、RANK ' . $affected['RANK'] . ' 筆、DEN ' . $affected['DEN'] . ' 筆、SUMMARY ' . $affected['SUMMARY'] . ' 筆。';
                 header('Location: player-transfer.php');
                 exit;
             }
@@ -286,7 +286,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>轉移棋手｜台灣連珠排名管理</title>
+<title>轉移棋士｜台灣連珠排名管理</title>
 <link rel="stylesheet" href="../renju.css">
 <link rel="stylesheet" href="admin.css?v=20261024a">
 <link rel="stylesheet" href="player-transfer.css?v=20260827">
@@ -315,7 +315,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <?php if ($message !== ''): ?><div class="success"><?= ptH($message) ?></div><?php endif; ?>
 
 <section class="hero transfer-hero">
-    <div><h1>轉移棋手</h1><p>將指定棋手由原本賽號移到另一賽號，並同步處理對局、排名、段級與歷程。</p></div>
+    <div><h1>轉移棋士</h1><p>將指定棋士由原本賽號移到另一賽號，並同步處理對局、排名、段級與歷程。</p></div>
     <a class="btn" href="./?view=tournaments">← 返回比賽</a>
 </section>
 
@@ -327,8 +327,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <label><span>原本賽號</span><input type="number" name="source_tour" min="1" step="1" required value="<?= $sourceTour > 0 ? ptH($sourceTour) : '' ?>" placeholder="例如 99"></label>
             <label><span>轉移賽號</span><input type="number" name="target_tour" min="1" step="1" required value="<?= $targetTour > 0 ? ptH($targetTour) : '' ?>" placeholder="例如 100"></label>
         </div>
-        <label class="transfer-names"><span>棋手姓名（每列一人）</span><textarea name="player_names" rows="12" required placeholder="陳鎮國&#10;江炳宏&#10;宋佩蓉"><?= ptH($rawNames) ?></textarea></label>
-        <div class="transfer-actions"><button class="btn primary" type="submit">檢查</button><span>檢查姓名是否唯一相符，並確認名單內棋手在原賽號的正式對局沒有對到名單外棋手。</span></div>
+        <label class="transfer-names"><span>棋士姓名（每列一人）</span><textarea name="player_names" rows="12" required placeholder="陳鎮國&#10;江炳宏&#10;宋佩蓉"><?= ptH($rawNames) ?></textarea></label>
+        <div class="transfer-actions"><button class="btn primary" type="submit">檢查</button><span>檢查姓名是否唯一相符，並確認名單內棋士在原賽號的正式對局沒有對到名單外棋士。</span></div>
     </form>
 </section>
 
@@ -363,7 +363,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <div><span>DEN 段級</span><strong><?= number_format($check['counts']['DEN']) ?></strong></div>
             <div><span>SUMMARY 歷程</span><strong><?= number_format($check['counts']['SUMMARY']) ?></strong></div>
         </div>
-        <form method="post" onsubmit="return confirm('確定要執行棋手轉移嗎？系統會再次檢查後，同步修改 GAME、RANK、DEN、SUMMARY。')">
+        <form method="post" onsubmit="return confirm('確定要執行棋士轉移嗎？系統會再次檢查後，同步修改 GAME、RANK、DEN、SUMMARY。')">
             <input type="hidden" name="action" value="transfer">
             <input type="hidden" name="csrf" value="<?= ptH($_SESSION['player_transfer_csrf']) ?>">
             <input type="hidden" name="source_tour" value="<?= ptH($sourceTour) ?>">

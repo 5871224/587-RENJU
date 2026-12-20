@@ -59,7 +59,9 @@ function listUrl(string $view, string $q = '', string $searchField = '', array $
     return '?' . http_build_query($params, '', '&', PHP_QUERY_RFC3986);
 }
 function adminColumnLabel(string $table, string $column): string {
-    if ($table === 'TOURNAMENT' && $column === 'event_id') return '所屬賽事';
+    if ($table === 'TOURNAMENT') return ['event_id'=>'所屬賽事','賽名'=>'比賽組別'][$column] ?? $column;
+    if (in_array($table, ['GAME','RANK'], true) && $column === '比賽') return '賽號';
+    if ($table === 'DEN' && $column === '段位') return '段級';
     if ($table === 'SITE_RESOURCE') {
         return ['id'=>'編號','category'=>'分類','title'=>'名稱','url'=>'連結網址','language'=>'語言','description_html'=>'介紹','sort_order'=>'排序','is_visible'=>'顯示'][$column] ?? $column;
     }
@@ -154,11 +156,11 @@ SQL);
 
 $views = [
     'players' => ['title' => '棋士', 'table' => 'PLAYER', 'desc' => '棋士基本資料'],
-    'tournaments' => ['title' => '比賽', 'table' => 'TOURNAMENT', 'desc' => '比賽資料與賽號'],
+    'tournaments' => ['title' => '比賽組別', 'table' => 'TOURNAMENT', 'desc' => '修改賽號會同步更新關聯資料，舊網址不會轉址。'],
     'games' => ['title' => '對局', 'table' => 'GAME', 'desc' => '各場比賽對局紀錄'],
     'ranking' => ['title' => '排名', 'table' => 'RANK', 'desc' => '歷次排名資料'],
     'den' => ['title' => '段級', 'table' => 'DEN', 'desc' => '升段與段級紀錄'],
-    'history' => ['title' => '歷程', 'table' => 'SUMMARY', 'desc' => '棋手重要賽事與歷程紀錄'],
+    'history' => ['title' => '歷程', 'table' => 'SUMMARY', 'desc' => '棋士重要賽事與歷程紀錄'],
     'meijin' => ['title' => '名人', 'table' => 'MEIJIN', 'desc' => '名人戰歷史資料'],
     'site-notices' => ['title' => '首頁訊息', 'table' => 'SITE_NOTICE', 'desc' => '首頁更新、比賽訊息與一般消息'],
     'site-resources' => ['title' => '線上資源', 'table' => 'SITE_RESOURCE', 'desc' => '學習網站與下棋網站的連結、語言、介紹及排序'],
@@ -376,36 +378,10 @@ try {
             if ($view !== 'tournaments') throw new RuntimeException('只有比賽資料頁可以執行空出賽號。');
             $after = filter_var($_POST['after_tour'] ?? null, FILTER_VALIDATE_INT);
             if ($after === false || $after === null || $after < 1) throw new RuntimeException('請輸入正確的賽號。');
-
-            $stmtExists = $MYSQL->prepare('SELECT COUNT(*) FROM `UI_TOURNAMENT` WHERE `賽號`=?');
-            $stmtExists->execute([$after]);
-            if ((int)$stmtExists->fetchColumn() === 0) throw new RuntimeException('指定的賽號 ' . $after . ' 不存在。');
-
-            $emptyNo = $after + 1;
-            $stmtGap = $MYSQL->prepare('SELECT COUNT(*) FROM `UI_TOURNAMENT` WHERE `賽號`=?');
-            $stmtGap->execute([$emptyNo]);
-            if ((int)$stmtGap->fetchColumn() === 0) {
-                header('Location: ' . listUrl('tournaments', '', '', ['already_empty' => $emptyNo]));
+            require_once __DIR__ . '/tournament-number.php';
+            if (!changeTournamentNumber($MYSQL, $after, null)) {
+                header('Location: ' . listUrl('tournaments', '', '', ['already_empty' => $after + 1]));
                 exit;
-            }
-
-            $shiftTargets = [
-                ['TOURNAMENT', '賽號'], ['GAME', '比賽'], ['RANK', '比賽'],
-                ['DEN', '賽號'], ['MEIJIN', '賽號'], ['SUMMARY', '賽號'],
-            ];
-            try {
-                $MYSQL->beginTransaction();
-                foreach ($shiftTargets as [$targetTable, $targetColumn]) {
-                    $stmtShift = $MYSQL->prepare(
-                        'UPDATE ' . qi(rankUiTable($targetTable)) . ' SET ' . qi($targetColumn) . '=' . qi($targetColumn) . '+1' .
-                        ' WHERE ' . qi($targetColumn) . '>? ORDER BY ' . qi($targetColumn) . ' DESC'
-                    );
-                    $stmtShift->execute([$after]);
-                }
-                $MYSQL->commit();
-            } catch (Throwable $shiftError) {
-                if ($MYSQL->inTransaction()) $MYSQL->rollBack();
-                throw $shiftError;
             }
             header('Location: ' . listUrl('tournaments', '', '', ['shifted' => 1, 'after' => $after]));
             exit;
@@ -543,7 +519,16 @@ try {
             $stmtUpdate = $MYSQL->prepare(
                 'UPDATE ' . qi(rankUiTable($table)) . ' SET ' . implode(',', $sets) . ' WHERE ' . implode(' AND ', $where) . ' LIMIT 1'
             );
-            $stmtUpdate->execute($params);
+            if ($table === 'TOURNAMENT' && array_key_exists('賽號', $fields) && (string)$fields['賽號'] !== (string)$original['賽號']) {
+                $newNumber = filter_var($fields['賽號'], FILTER_VALIDATE_INT);
+                if (!$newNumber || $newNumber < 1) throw new RuntimeException('請輸入有效的正整數賽號。');
+                // 改號後以新主鍵儲存同一張表單的其餘欄位。
+                $params[count($params) - 1] = $newNumber;
+                require_once __DIR__ . '/tournament-number.php';
+                changeTournamentNumber($MYSQL, (int)$original['賽號'], $newNumber, static fn() => $stmtUpdate->execute($params));
+            } else {
+                $stmtUpdate->execute($params);
+            }
             if ($table === 'TOURNAMENT') saveTournamentInfo($MYSQL, $infoChange);
             header('Location: ' . listUrl($view, $q, $searchField, ['saved' => 1]));
             exit;
@@ -707,13 +692,13 @@ try {
                 <a class="btn" href="tournament-result.php">歷史戰績 HTML</a>
                 <span>新增組別前請先建立賽事。比賽資訊由同一賽事共用，留空沿用歷史戰績。</span>
                 <a class="btn" href="sched-import.php">從 Sched 匯入比賽</a>
-                <a class="btn" href="player-transfer.php">轉移棋手</a>
+                <a class="btn" href="player-transfer.php">轉移棋士</a>
                 <details class="shift-tool">
                     <summary class="btn">空出賽號</summary>
                     <div class="shift-popover">
                         <strong>在指定賽號後空出一號</strong>
-                        <p>例如輸入 179，原本 180 之後的賽號會全部 +1，空出 180；相關對局、排名、段級、名人與歷程資料也會一起後移。</p>
-                        <form class="shift-form" method="post" onsubmit="return confirm('確定要空出指定賽號的下一號嗎？後續賽號與 GAME、RANK、DEN、MEIJIN、SUMMARY 關聯資料都會後移 1。')">
+                        <p>例如輸入 179，從 180 起的賽號會全部加 1。對局、排名、段級、名人、歷程及首頁公告的關聯賽號會同步更新。外部舊網址不會轉址。</p>
+                        <form class="shift-form" method="post" onsubmit="return confirm('確定要空出下一個賽號並同步更新所有關聯賽號嗎？')">
                             <input type="hidden" name="action" value="shift_tournament_number"><input type="hidden" name="view" value="tournaments">
                             <input type="hidden" name="csrf" value="<?= h($_SESSION['rank_rebuild_csrf']) ?>">
                             <input type="number" name="after_tour" min="1" step="1" required placeholder="指定賽號"><button class="btn danger" type="submit">確認空出</button>

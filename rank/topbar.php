@@ -8,7 +8,7 @@ require_once __DIR__ . '/login.php';
 $rankTopbarCurrent = (string)($rankTopbarActive ?? 'players');
 $rankTopbarItems = [
     'players' => '棋士',
-    'tournaments' => '比賽',
+    'tournaments' => '比賽組別',
     'games' => '對局',
     'ranking' => '排名',
     'den' => '段級',

@@ -97,7 +97,7 @@ if ($tour > 0) {
 <main class="main">
 <div class="swiss-search-row">
     <?php if (!empty($group['previous'])): ?>
-        <a class="swiss-nav-btn" href="swiss.php?TOUR=<?= (int)$group['previous']['賽號'] ?>" title="上一個賽標：<?= swissH($group['previous']['賽標'] ?? '') ?>">上一場</a>
+        <a class="swiss-nav-btn" href="swiss.php?TOUR=<?= (int)$group['previous']['賽號'] ?>" title="上一個賽事：<?= swissH($group['previous']['賽標'] ?? '') ?>">上一場</a>
     <?php else: ?>
         <span class="swiss-nav-btn is-disabled">上一場</span>
     <?php endif; ?>
@@ -109,7 +109,7 @@ if ($tour > 0) {
     </form>
 
     <?php if (!empty($group['next'])): ?>
-        <a class="swiss-nav-btn" href="swiss.php?TOUR=<?= (int)$group['next']['賽號'] ?>" title="下一個賽標：<?= swissH($group['next']['賽標'] ?? '') ?>">下一場</a>
+        <a class="swiss-nav-btn" href="swiss.php?TOUR=<?= (int)$group['next']['賽號'] ?>" title="下一個賽事：<?= swissH($group['next']['賽標'] ?? '') ?>">下一場</a>
     <?php else: ?>
         <span class="swiss-nav-btn is-disabled">下一場</span>
     <?php endif; ?>
@@ -123,8 +123,8 @@ if ($tour <= 0) {
 } else {
     $label = trim((string)($group['label'] ?? ''));
     if (count($groupData) > 1) {
-        $groupNote = $groupedChallenge ? '場比賽；挑戰賽依賽標合併顯示' : '場比賽，以下依賽號順序全部列出';
-        echo '<div class="swiss-group-title">' . ($label !== '' ? '賽標：' . swissH($label) . '　｜　' : '') . '共 ' . count($groupData) . ' ' . $groupNote . '</div>';
+        $groupNote = $groupedChallenge ? '場比賽；挑戰賽依賽事合併顯示' : '場比賽，以下依賽號順序全部列出';
+        echo '<div class="swiss-group-title">' . ($label !== '' ? '賽事：' . swissH($label) . '　｜　' : '') . '共 ' . count($groupData) . ' ' . $groupNote . '</div>';
     }
 
     foreach ($visibleGroupData as $data) {

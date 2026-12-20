@@ -171,7 +171,7 @@
       var modal=form.closest('.swiss-modal'),err=modal.querySelector('.swiss-modal-error');
       var selector=modal.dataset.modalKind==='history'?'[data-history-row] select[name*="[player]"]':'[data-den-row] select[name*="[player]"]';
       var selected=Array.prototype.some.call(form.querySelectorAll(selector),function(s){return !!s.value;});
-      if(!selected){err.textContent='請至少選擇一位棋手。';err.hidden=false;return;}
+      if(!selected){err.textContent='請至少選擇一位棋士。';err.hidden=false;return;}
       err.hidden=true;err.textContent='';
       var submit=form.querySelector('button[type="submit"]');
       if(submit){submit.disabled=true;submit.dataset.oldText=submit.textContent;submit.textContent='儲存中…';}

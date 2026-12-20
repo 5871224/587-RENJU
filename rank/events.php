@@ -30,7 +30,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $html = (string)($_POST['html'] ?? '');
     $version = (string)($_POST['version'] ?? '');
     try {
-        if ($label === '' || mb_strlen($label, 'UTF-8') > 255) throw new RuntimeException('請填寫 1～255 字的賽標。');
+        if ($label === '' || mb_strlen($label, 'UTF-8') > 255) throw new RuntimeException('請填寫 1～255 字的賽事名稱。');
         if (!hash_equals(eventVersion($event), $version)) throw new RuntimeException('資料已更新，請重新載入。');
         $clean = eventInfoHtml($html);
         if ($id) {
@@ -47,7 +47,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         header('Location: events.php?id=' . $id . '&saved=1');
         exit;
     } catch (PDOException $e) {
-        $message = $e->getCode() === '23000' ? '已有相同賽標，請選擇原賽事。' : '寫入時發生錯誤，請重新核對資料。';
+        $message = $e->getCode() === '23000' ? '已有相同的賽事名稱，請選擇原賽事。' : '寫入時發生錯誤，請重新核對資料。';
         error_log('Tournament event update: ' . $e->getCode());
     } catch (RuntimeException $e) {
         $message = $e->getMessage();
@@ -74,7 +74,7 @@ $events = $MYSQL->query('SELECT e.event_id,e.賽標,COUNT(t.賽號) AS groups_co
 <form method="post">
 <input type="hidden" name="csrf" value="<?= $_SESSION['event_csrf'] ?>">
 <input type="hidden" name="version" value="<?= eventEsc($version) ?>">
-<label>賽標<input name="label" value="<?= eventEsc($label) ?>" maxlength="255" required></label>
+<label>賽事名稱<input name="label" value="<?= eventEsc($label) ?>" maxlength="255" required></label>
 <label>共用比賽資訊（支援基本 HTML 及表格）<textarea name="html" rows="14"><?= eventEsc($html) ?></textarea></label>
 <p>修改會套用到本賽事所有組別。資訊留空時，各組沿用原有歷史戰績。</p>
 <button>儲存賽事</button>

@@ -88,7 +88,7 @@ foreach($player as $row1){
 if(count($denRows)>0){
 	ECHO "<TABLE class='rank'><colgroup><col width='120'><col width='350'><col width='80'></colgroup>";
 	ECHO "<TR><TH colspan='3'>升段歷程</TH></TR>";
-	ECHO "<TR><TH>日期</TH><TH>升段原因</TH><TH>段位</TH></TR>";
+	ECHO "<TR><TH>日期</TH><TH>升段原因</TH><TH>段級</TH></TR>";
 	foreach($denRows as $row1){
 		ECHO "<TR><TD>".$row1['日期']."</TD><TD><a href='tourb.php?TOUR=".$row1['賽號']."'>".$row1['原因']."</a></TD><TD>".$row1['段位']."</TD></TR>";
 	}
@@ -125,12 +125,12 @@ if(count($summaryRows)>0){
 
 	if($hasSummaryTitle){
 		ECHO "<TABLE class='rank player-summary-table'><colgroup><col width='120'><col width='350'><col><col width='160'></colgroup>";
-		ECHO "<TR class='player-summary-heading'><TH colspan='4'>棋手歷程</TH></TR>";
-		ECHO "<TR class='player-summary-columns'><TH>日期</TH><TH>比賽</TH><TH>歷程</TH><TH>頭銜</TH></TR>";
+		ECHO "<TR class='player-summary-heading'><TH colspan='4'>棋士歷程</TH></TR>";
+		ECHO "<TR class='player-summary-columns'><TH>日期</TH><TH>比賽組別</TH><TH>歷程</TH><TH>頭銜</TH></TR>";
 	}else{
 		ECHO "<TABLE class='rank player-summary-table'><colgroup><col width='120'><col width='350'><col></colgroup>";
-		ECHO "<TR class='player-summary-heading'><TH colspan='3'>棋手歷程</TH></TR>";
-		ECHO "<TR class='player-summary-columns'><TH>日期</TH><TH>比賽</TH><TH>歷程</TH></TR>";
+		ECHO "<TR class='player-summary-heading'><TH colspan='3'>棋士歷程</TH></TR>";
+		ECHO "<TR class='player-summary-columns'><TH>日期</TH><TH>比賽組別</TH><TH>歷程</TH></TR>";
 	}
 	foreach($summaryRows as $summaryRow){
 		$summaryDateRaw = (string)($summaryRow['日期'] ?? '');
@@ -163,13 +163,13 @@ if(count($summaryRows)>0){
 		if($hasSummaryTitle){
 			ECHO "<TR class='player-summary-item'>".
     "<TD class='player-summary-date nowrap' data-label='日期'><span class='player-summary-value'>".$summaryDate."</span></TD>".
-    "<TD data-label='比賽'><span class='player-summary-value'>".$tournamentText."</span></TD>".
+    "<TD data-label='比賽組別'><span class='player-summary-value'>".$tournamentText."</span></TD>".
     "<TD class='text-left' data-label='歷程'><span class='player-summary-value'>".$summaryText."</span></TD>".
     "<TD class='text-left".($summaryTitle===''?' player-summary-empty':'')."' data-label='頭銜'><span class='player-summary-value'>".$summaryTitle."</span></TD></TR>";
 		}else{
 			ECHO "<TR class='player-summary-item'>".
     "<TD class='player-summary-date nowrap' data-label='日期'><span class='player-summary-value'>".$summaryDate."</span></TD>".
-    "<TD data-label='比賽'><span class='player-summary-value'>".$tournamentText."</span></TD>".
+    "<TD data-label='比賽組別'><span class='player-summary-value'>".$tournamentText."</span></TD>".
     "<TD class='text-left' data-label='歷程'><span class='player-summary-value'>".$summaryText."</span></TD></TR>";
 		}
 	}

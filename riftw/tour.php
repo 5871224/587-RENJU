@@ -63,7 +63,7 @@ foreach ($rows as $row) {
             echo '</TABLE><BR/>';
         }
         echo '<b>輪次 ' . tourH($row['輪次']) . '</b><BR/>';
-        echo "<TABLE class='rank'><TR><TH>績分</TH><TH>選手</TH><TH>結果</TH><TH>選手</TH><TH>績分</TH></TR>";
+        echo "<TABLE class='rank'><TR><TH>績分</TH><TH>棋士</TH><TH>結果</TH><TH>棋士</TH><TH>績分</TH></TR>";
         $tableOpen = true;
         $currentRound = $row['輪次'];
     }

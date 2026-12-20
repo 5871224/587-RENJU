@@ -53,7 +53,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt = $MYSQL->prepare('SELECT `姓名` FROM `UI_PLAYER` WHERE `代號`=? LIMIT 1');
             $stmt->execute([$player]);
             $name = (string)($stmt->fetchColumn() ?: '');
-            if ($name === '') throw new RuntimeException('找不到指定棋手。');
+            if ($name === '') throw new RuntimeException('找不到指定棋士。');
 
             if ($recordId > 0) {
                 $values = [
@@ -146,11 +146,11 @@ foreach ($data['display'] as $p) {
 <h2>新增歷程｜<?= swissH($t['賽名']) ?></h2>
 <?php if ($error !== ''): ?><div class="swiss-empty">新增失敗：<?= swissH($error) ?></div><?php endif; ?>
 <?php if (!$eligible): ?>
-<div class="swiss-empty">本場比賽的棋手都已經存在歷程紀錄，沒有可新增的棋手。</div>
+<div class="swiss-empty">本場比賽的棋士都已經存在歷程紀錄，沒有可新增的棋士。</div>
 <?php else: ?>
 <form class="swiss-edit" method="post">
 <input type="hidden" name="TOUR" value="<?= $tour ?>">
-<table><thead><tr><th>棋手</th><th>摘要</th><th>頭銜</th></tr></thead><tbody>
+<table><thead><tr><th>棋士</th><th>摘要</th><th>頭銜</th></tr></thead><tbody>
 <?php foreach ($defaults as $i => $row): ?>
 <tr>
 <td><select name="rows[<?= $i ?>][player]"><option value="">請選擇</option><?php foreach ($eligible as $p): ?><option value="<?= (int)$p['id'] ?>" <?= (int)$row['player'] === (int)$p['id'] ? 'selected' : '' ?>><?= swissH($p['name']) ?></option><?php endforeach; ?></select></td>
