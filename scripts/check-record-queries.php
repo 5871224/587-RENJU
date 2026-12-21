@@ -17,6 +17,7 @@ final class RecordMockCursor implements IteratorAggregate
         return $this->values[$this->index++] ?? false;
     }
     public function fetchAll(int $mode = PDO::FETCH_ASSOC): array { return $this->values; }
+    public function execute(array $params): void {}
     public function closeCursor(): void {}
     public function getIterator(): Traversable { return new ArrayIterator($this->values); }
 }
@@ -26,21 +27,37 @@ final class RecordMockDB
     public function __construct(array $rows) { $this->rows = $rows; }
     public function query(string $sql): RecordMockCursor { return new RecordMockCursor($this->rows); }
 }
-final class RecordMockLimits
-{
-    private array $limits;
-    public function __construct(array $limits) { $this->limits = $limits; }
-    public function execute(array $params): void {}
-    public function fetchColumn() { return array_shift($this->limits); }
-    public function closeCursor(): void {}
-}
 final class RecordMockRates
 {
     private array $rows;
     public function __construct(array $rows) { $this->rows = $rows; }
-    public function prepare(string $sql): RecordMockLimits { return new RecordMockLimits([4, 1]); }
+    public function prepare(string $sql): RecordMockCursor { return new RecordMockCursor($this->rows); }
     public function query(string $sql): RecordMockCursor { return new RecordMockCursor($this->rows); }
 }
+
+// 先結束的賽事可能有較大的賽號。五年界線恰好當日也不算近期。
+require_once dirname(__DIR__) . '/riftw/rank-queries.php';
+$fixture = new PDO('sqlite::memory:');
+$fixture->exec("CREATE TABLE UI_PLAYER(代號 INT,姓名 TEXT,顯示 INT);
+    CREATE TABLE UI_DEN_DETAIL(序號 INT,代號 INT,日期 TEXT,段位 TEXT);
+    CREATE TABLE UI_RANK(比賽 INT,代號 INT,績分 REAL);
+    CREATE TABLE UI_TOURNAMENT(賽號 INT,結束 TEXT);
+    CREATE TABLE UI_GAME(比賽 INT,P1 INT,P2 INT,勝負 REAL,備註 TEXT);
+    INSERT INTO UI_PLAYER VALUES(1,'甲',1),(2,'乙',1),(3,'丙',1);
+    INSERT INTO UI_TOURNAMENT VALUES(197,'2016-12-11'),(201,'2016-11-27'),(202,'2011-11-27');
+    INSERT INTO UI_RANK VALUES(197,1,1800),(197,2,1900),(201,1,1850),(202,3,1700);
+    INSERT INTO UI_GAME VALUES(197,2,1,2,NULL),(201,1,3,1,''),(201,NULL,1,0,'輪空'),
+        (201,1,3,0,'特殊'),(202,3,1,2,'');");
+[$main,$short,$old] = rankingRows($fixture,'2016-11-27','2011-11-27');
+assertRecordTest(!$main && count($short)===1 && $short[0]['代號']===1 && $short[0]['對局數']===2,
+    '提前讀到未結束比賽，或輪空與特殊局誤計');
+assertRecordTest(count($old)===1 && $old[0]['代號']===3, '五年界線錯誤');
+$ratesByDate = recordRateBoards($fixture,'2016-11-27','2011-11-27',true);
+assertRecordTest(count($ratesByDate['games'])===2 && $ratesByDate['games'][0]['和']===1
+    && $ratesByDate['games'][0]['對局數']===1, '五年統計應依實際對局日期');
+[, $short] = rankingRows($fixture,'2016-12-11','2011-12-11');
+assertRecordTest(array_column($short,'代號')===[2,1] && (int)$short[1]['績分']===1850,
+    '已結束的比賽須列入，績分仍依賽號取最後一筆');
 
 // 依棋士代號判斷較早取得同段級的人數。
 // 同日並列，同名不同代號須分開計算。

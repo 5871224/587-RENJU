@@ -76,14 +76,8 @@ try {
 </style>
 <div class="rr-wrap">
     <div class="rr-head">
-        <div><h2>台灣排名重算檢查</h2><p>同一次重算結果，同時查看逐場差異、計算完整性與每位棋士最後差異；預覽本身唯讀，只有按「一鍵重建正式台灣排名」才會同時更新 RANK 與 GAME.P1分／P2分。</p></div>
-        <div class="rr-head-actions">
-            <div class="rr-badge">唯讀預覽 · <?= number_format($reviewElapsed, 3) ?> 秒</div>
-            <form method="post" onsubmit="return confirm('確定要用目前完整重算結果重建正式 RANK 嗎？\n\n系統會備份排名及對局，並在同一筆交易中重建績分與驗證起始分數。驗證失敗會自動回復。未列入排名和特殊備註對局不修改。');">
-                <input type="hidden" name="view" value="rating-tools"><input type="hidden" name="tool" value="review"><input type="hidden" name="action" value="rebuild_rank"><input type="hidden" name="csrf" value="<?= h($_SESSION['rank_rebuild_csrf'] ?? '') ?>">
-                <button class="btn danger" type="submit">一鍵重建正式台灣排名</button>
-            </form>
-        </div>
+        <div><h2>台灣績分試算與驗證</h2><p>以萬分位逐筆比較。篩選與分頁只影響顯示，不會變更正式資料。</p></div>
+        <div class="rr-badge">唯讀試算 · <?= number_format($reviewElapsed, 3) ?> 秒</div>
     </div>
     <div class="rr-tabs">
         <a class="<?= $reviewSection === 'history' ? 'active' : '' ?>" href="<?= h(rrReviewUrl(['section'=>'history','tour_page'=>null,'row_page'=>null,'check_page'=>null,'issue_page'=>null,'final_page'=>null])) ?>">逐場差異</a>
@@ -97,7 +91,15 @@ try {
 
 <?php if ($reviewError !== ''): ?>
     <div class="rr-error">重算失敗：<?= h($reviewError) ?></div>
-<?php elseif ($reviewSection === 'history'):
+<?php else: ?>
+    <div class="rr-note">
+        正式版本 <code><?= h(substr($comparison['official_version'], 0, 12)) ?></code> ·
+        試算版本 <code><?= h(substr($comparison['preview_version'], 0, 12)) ?></code> ·
+        起始績分異動 <?= number_format($calculation['changed_starts']) ?> 局 ·
+        績分差距超過 0.0001 共 <?= number_format($comparison['summary']['over_tolerance']) ?> 筆
+    </div>
+<?php endif; ?>
+<?php if ($reviewError === '' && $reviewSection === 'history'):
     $summary = $comparison['summary'] ?? [];
     $warnings = $calculation['warnings'] ?? [];
     $warnings = array_values(array_filter($warnings, static function (string $warning) use ($calculation): bool {
@@ -121,13 +123,24 @@ try {
     [$tourRows,$tourPage,$tourPages,$tourTotal]=rrReviewPage($historyTours,max(1,(int)($_GET['tour_page']??1)),$perPage);
     [$detailRows,$rowPage,$rowPages,$rowTotal]=rrReviewPage($historyRows,max(1,(int)($_GET['row_page']??1)),$perPage);
 ?>
-    <div class="rr-note"><strong>外國棋士</strong>使用該台灣比賽開始日前最後一筆 RenjuNet 歷史 Elo；重算時會將本場起始績分寫回 GAME.P1分／P2分，供棋士歷程及戰績表直接顯示。</div>
+    <details class="rr-note">
+        <summary>正式重建設定（全歷史）</summary>
+        <p>將備份並更新 <?= number_format($summary['computed_rows']) ?> 筆排名及 <?= number_format($calculation['changed_starts']) ?> 局不同的起始分。輪空與特殊局維持原值。世界 Elo 不受影響。</p>
+        <form method="post" onsubmit="return confirm('確認依本次試算重建全部台灣排名及對局起始分？')">
+            <input type="hidden" name="view" value="rating-tools">
+            <input type="hidden" name="action" value="rebuild_rank">
+            <input type="hidden" name="csrf" value="<?= h($_SESSION['rank_rebuild_csrf'] ?? '') ?>">
+            <input type="hidden" name="preview" value="<?= h($comparison['preview_version']) ?>">
+            <label><input type="checkbox" name="confirm_rank" required> 已核對全歷史試算及世界 Elo 批次</label>
+            <button class="btn danger" type="submit">重建正式台灣排名</button>
+        </form>
+    </details>
     <div class="rr-cards">
         <div class="rr-card"><div class="label">重算資料列</div><div class="value"><?= number_format((int)($summary['computed_rows']??0)) ?></div></div>
-        <div class="rr-card"><div class="label">舊 RANK 資料列</div><div class="value"><?= number_format((int)($summary['current_rows']??0)) ?></div></div>
+        <div class="rr-card"><div class="label">正式排名 資料列</div><div class="value"><?= number_format((int)($summary['current_rows']??0)) ?></div></div>
         <div class="rr-card good"><div class="label">完全一致</div><div class="value"><?= number_format((int)($summary['full_matches']??0)) ?></div></div>
         <div class="rr-card"><div class="label">重算新增</div><div class="value"><?= number_format((int)($summary['missing_current']??0)) ?></div></div>
-        <div class="rr-card bad"><div class="label">舊 RANK 額外</div><div class="value"><?= number_format((int)($summary['extra_current']??0)) ?></div></div>
+        <div class="rr-card bad"><div class="label">正式排名 額外</div><div class="value"><?= number_format((int)($summary['extra_current']??0)) ?></div></div>
         <div class="rr-card bad"><div class="label">最大差額</div><div class="value"><?= number_format((float)($summary['max_abs_diff']??0),4) ?></div></div>
     </div>
     <div class="rr-panel">
@@ -142,12 +155,12 @@ try {
     </div>
     <div class="rr-panel">
         <div class="rr-panel-head"><div><h3>棋士逐筆比較</h3><div class="rr-sub">共 <?= number_format($rowTotal) ?> 筆，依賽號、棋士代號排序</div></div></div>
-        <?php if ($detailRows): ?><div class="rr-table-wrap"><table class="rr-table"><thead><tr><th>賽號</th><th>棋士</th><th>來源</th><th>重算起始</th><th>舊保存起始</th><th>重算績分</th><th>舊 RANK</th><th>差額</th><th>重算 W/D/L</th><th>舊 W/D/L</th></tr></thead><tbody><?php foreach($detailRows as $row): ?><tr><td><?= h($row['tour_id']) ?></td><td><a href="player.php?PLAYER=<?= rawurlencode((string)$row['player_id']) ?>"><?= h($row['player_name']) ?></a></td><td><?= h($row['rating_source']) ?></td><td class="rr-num"><?= h(rrReviewFmt4($row['start_rating'])) ?></td><td class="rr-num"><?= h(rrReviewFmt4($row['saved_start_rating'])) ?></td><td class="rr-num"><?= h(rrReviewFmt4($row['end_rating'])) ?></td><td class="rr-num"><?= h(rrReviewFmt4($row['current_rating'])) ?></td><td class="rr-num <?= $row['rating_diff']===null?'':(abs((float)$row['rating_diff'])<=0.0001?'rr-ok':'rr-change') ?>"><?= $row['rating_diff']===null?'—':h(number_format((float)$row['rating_diff'],4,'.','')) ?></td><td class="rr-num"><?= h($row['wins'].'/'.$row['draws'].'/'.$row['losses']) ?></td><td class="rr-num"><?= $row['current_wins']===null?'—':h($row['current_wins'].'/'.$row['current_draws'].'/'.$row['current_losses']) ?></td></tr><?php endforeach; ?></tbody></table></div><?php else: ?><div class="rr-empty">沒有符合條件的棋士資料。</div><?php endif; ?>
+        <?php if ($detailRows): ?><div class="rr-table-wrap"><table class="rr-table"><thead><tr><th>賽號</th><th>棋士</th><th>來源</th><th>重算起始</th><th>正式起始</th><th>重算績分</th><th>正式排名</th><th>差額</th><th>試算勝／和／負</th><th>正式勝／和／負</th></tr></thead><tbody><?php foreach($detailRows as $row): ?><tr><td><?= h($row['tour_id']) ?></td><td><a href="player.php?PLAYER=<?= rawurlencode((string)$row['player_id']) ?>"><?= h($row['player_name']) ?></a></td><td><?= h($row['rating_source']) ?></td><td class="rr-num"><?= h(rrReviewFmt4($row['start_rating'])) ?></td><td class="rr-num"><?= h(rrReviewFmt4($row['saved_start_rating'])) ?></td><td class="rr-num"><?= h(rrReviewFmt4($row['end_rating'])) ?></td><td class="rr-num"><?= h(rrReviewFmt4($row['current_rating'])) ?></td><td class="rr-num <?= $row['rating_diff']===null?'':($row['rating_diff']==0?'rr-ok':'rr-change') ?>"><?= $row['rating_diff']===null?'—':h(number_format((float)$row['rating_diff'],4,'.','')) ?></td><td class="rr-num"><?= h($row['wins'].'/'.$row['draws'].'/'.$row['losses']) ?></td><td class="rr-num"><?= $row['current_wins']===null?'—':h($row['current_wins'].'/'.$row['current_draws'].'/'.$row['current_losses']) ?></td></tr><?php endforeach; ?></tbody></table></div><?php else: ?><div class="rr-empty">沒有符合條件的棋士資料。</div><?php endif; ?>
         <?php rrReviewPager('row_page',$rowPage,$rowPages,$rowTotal); ?>
     </div>
     <?php if ($warnings): ?><div class="rr-panel"><div class="rr-panel-head"><div><h3>資料提醒</h3><div class="rr-sub"><?= number_format(count($warnings)) ?> 項</div></div></div><ul class="rr-warning-list"><?php foreach($warnings as $warning): ?><li><?= h($warning) ?></li><?php endforeach; ?></ul></div><?php endif; ?>
 
-<?php elseif ($reviewSection === 'check'):
+<?php elseif ($reviewError === '' && $reviewSection === 'check'):
     $rows=array_values($calculation['rows']??[]);
     $formalGames=(int)$MYSQL->query("SELECT COUNT(*) FROM `UI_GAME` G JOIN `UI_TOURNAMENT` T ON T.`賽號`=G.`比賽` WHERE T.`等級` BETWEEN 1 AND 6 AND COALESCE(G.`備註`,'')=''")->fetchColumn();
     $includedTournaments=count($calculation['tour_summaries']??[]);
@@ -155,8 +168,8 @@ try {
     foreach($rows as $row){
         $pid=(int)$row['player_id'];$rating=(float)$row['end_rating'];$ratingMin=$ratingMin===null?$rating:min($ratingMin,$rating);$ratingMax=$ratingMax===null?$rating:max($ratingMax,$rating);
         if((int)$row['display']===1){
-            if(isset($previousLocalEnd[$pid])){if(abs((float)$row['start_rating']-(float)$previousLocalEnd[$pid])>0.0001)$localChainErrors++;}
-            elseif(abs((float)$row['start_rating']-(float)$row['base_rating'])>0.0001)$localChainErrors++;
+            if(isset($previousLocalEnd[$pid])){if(rrRatingDiff((float)$row['start_rating'],(float)$previousLocalEnd[$pid])!=0)$localChainErrors++;}
+            elseif(rrRatingDiff((float)$row['start_rating'],(float)$row['base_rating'])!=0)$localChainErrors++;
             $previousLocalEnd[$pid]=$rating;
         } elseif(!rrIsTaiwanCountry((string)($row['country']??'')) && in_array((string)$row['rating_source'],['game_saved_fallback','renjunet_initial_fallback'],true)) $externalFallback[]=$row;
         $latest[$pid]=$row;
@@ -178,30 +191,30 @@ try {
     [$checkPageRows,$checkPage,$checkPages,$checkTotal]=rrReviewPage($checkRows,max(1,(int)($_GET['check_page']??1)),$perPage);
     [$issuePageRows,$issuePage,$issuePages,$issueTotal]=rrReviewPage($externalFallback,max(1,(int)($_GET['issue_page']??1)),$perPage);
 ?>
-    <div class="rr-note"><strong><?= $allOk?'完整性檢查通過':'有項目需要檢查' ?></strong>。這裡檢查重算鏈條與資料來源是否自洽，不把「舊 RANK 和重算不同」本身視為錯誤。</div>
+    <div class="rr-note"><strong><?= $allOk?'完整性檢查通過':'有項目需要檢查' ?></strong>。這裡檢查重算鏈條與資料來源是否自洽，不把「正式排名 和重算不同」本身視為錯誤。</div>
     <div class="rr-cards"><?php foreach($checks as $c): ?><div class="rr-card <?= $c['ok']?'good':'bad' ?>"><div class="label"><?= h($c['name']) ?></div><div class="value"><?= h($c['value']) ?></div><div class="rr-sub"><?= h($c['note']) ?></div></div><?php endforeach; ?></div>
     <div class="rr-panel"><div class="rr-panel-head"><div><h3>所有納入重算的比賽</h3><div class="rr-sub">不再只列特定賽號，全部資料可分頁查看</div></div></div>
-        <div class="rr-table-wrap"><table class="rr-table"><thead><tr><th>賽號</th><th>比賽</th><th>日期</th><th>等級</th><th>正式對局</th><th>重算筆數</th><th>舊 RANK 筆數</th></tr></thead><tbody><?php foreach($checkPageRows as $row): ?><tr><td><?= h($row['tour_id']) ?></td><td><?= h($row['tour_name']) ?></td><td><?= h($row['date']) ?></td><td class="rr-num"><?= h($row['level']) ?></td><td class="rr-num"><?= h($row['games']) ?></td><td class="rr-num rr-ok"><?= h($row['players']) ?></td><td class="rr-num"><?= h($row['old_rank_rows']) ?></td></tr><?php endforeach; ?></tbody></table></div><?php rrReviewPager('check_page',$checkPage,$checkPages,$checkTotal); ?>
+        <div class="rr-table-wrap"><table class="rr-table"><thead><tr><th>賽號</th><th>比賽</th><th>日期</th><th>等級</th><th>正式對局</th><th>重算筆數</th><th>正式排名 筆數</th></tr></thead><tbody><?php foreach($checkPageRows as $row): ?><tr><td><?= h($row['tour_id']) ?></td><td><?= h($row['tour_name']) ?></td><td><?= h($row['date']) ?></td><td class="rr-num"><?= h($row['level']) ?></td><td class="rr-num"><?= h($row['games']) ?></td><td class="rr-num rr-ok"><?= h($row['players']) ?></td><td class="rr-num"><?= h($row['old_rank_rows']) ?></td></tr><?php endforeach; ?></tbody></table></div><?php rrReviewPager('check_page',$checkPage,$checkPages,$checkTotal); ?>
     </div>
     <div class="rr-panel"><div class="rr-panel-head"><div><h3>外國身份／Elo fallback</h3><div class="rr-sub">只有找不到正常 RenjuNet 對應、因此固定以 1900 起算的資料才列在這裡</div></div></div>
         <?php if($issuePageRows): ?><div class="rr-table-wrap"><table class="rr-table"><thead><tr><th>賽號</th><th>棋士</th><th>國家</th><th>RIF</th><th>來源</th><th>起始分</th><th>舊保存分</th></tr></thead><tbody><?php foreach($issuePageRows as $row): ?><tr><td><?= h($row['tour_id']) ?></td><td><?= h($row['player_name']) ?></td><td><?= h($row['country']) ?></td><td><?= h($row['rif']) ?></td><td class="rr-bad"><?= h($row['rating_source']) ?></td><td class="rr-num"><?= h(rrReviewFmt4($row['start_rating'])) ?></td><td class="rr-num"><?= h(rrReviewFmt4($row['saved_start_rating'])) ?></td></tr><?php endforeach; ?></tbody></table></div><?php else: ?><div class="rr-empty">沒有 fallback 資料。</div><?php endif; ?><?php rrReviewPager('issue_page',$issuePage,$issuePages,$issueTotal); ?>
     </div>
 
-<?php else:
+<?php elseif ($reviewError === ''):
     $historicalMax=null;foreach(($comparison['rows']??[]) as $item){if($item['rating_diff']===null)continue;if($historicalMax===null||abs((float)$item['rating_diff'])>abs((float)$historicalMax['rating_diff']))$historicalMax=$item;}
     $newLatest=[];foreach(($calculation['rows']??[]) as $item)if((int)$item['display']===1)$newLatest[(int)$item['player_id']]=$item;
     $oldLatest=[];$stmt=$MYSQL->query("SELECT R.`比賽`,R.`代號`,R.`績分`,R.`勝`,R.`和`,R.`負`,P.`姓名` FROM `UI_RANK` R JOIN (SELECT `代號`,MAX(`比賽`) `最後比賽` FROM `UI_RANK` GROUP BY `代號`) X ON X.`代號`=R.`代號` AND X.`最後比賽`=R.`比賽` JOIN `UI_PLAYER` P ON P.`代號`=R.`代號` WHERE P.`顯示`=1");foreach($stmt->fetchAll(PDO::FETCH_ASSOC) as $item)$oldLatest[(int)$item['代號']]=$item;
     $finalRows=[];$finalSummary=['players'=>0,'changed'=>0,'new_only'=>0,'old_only'=>0,'max_abs_diff'=>0.0];
-    $ids=array_values(array_unique(array_merge(array_keys($newLatest),array_keys($oldLatest))));foreach($ids as $pid){$new=$newLatest[$pid]??null;$old=$oldLatest[$pid]??null;$nr=$new!==null?(float)$new['end_rating']:null;$or=$old!==null?(float)$old['績分']:null;$diff=$nr!==null&&$or!==null?$nr-$or:null;$abs=$diff===null?null:abs($diff);if($new!==null&&$old===null)$finalSummary['new_only']++;elseif($new===null&&$old!==null)$finalSummary['old_only']++;elseif($abs!==null&&$abs>0.0001)$finalSummary['changed']++;if($abs!==null)$finalSummary['max_abs_diff']=max($finalSummary['max_abs_diff'],$abs);$finalRows[]=['player_id'=>$pid,'name'=>$new['player_name']??($old['姓名']??(string)$pid),'new_tour'=>$new['tour_id']??null,'new_rating'=>$nr,'new_wins'=>$new['wins']??null,'new_draws'=>$new['draws']??null,'new_losses'=>$new['losses']??null,'old_tour'=>$old['比賽']??null,'old_rating'=>$or,'old_wins'=>$old['勝']??null,'old_draws'=>$old['和']??null,'old_losses'=>$old['負']??null,'diff'=>$diff,'abs_diff'=>$abs];}
+    $ids=array_values(array_unique(array_merge(array_keys($newLatest),array_keys($oldLatest))));foreach($ids as $pid){$new=$newLatest[$pid]??null;$old=$oldLatest[$pid]??null;$nr=$new!==null?(float)$new['end_rating']:null;$or=$old!==null?(float)$old['績分']:null;$diff=$nr!==null&&$or!==null?rrRatingDiff($nr,$or):null;$abs=$diff===null?null:abs($diff);if($new!==null&&$old===null)$finalSummary['new_only']++;elseif($new===null&&$old!==null)$finalSummary['old_only']++;elseif($abs!==null&&$abs>0)$finalSummary['changed']++;if($abs!==null)$finalSummary['max_abs_diff']=max($finalSummary['max_abs_diff'],$abs);$finalRows[]=['player_id'=>$pid,'name'=>$new['player_name']??($old['姓名']??(string)$pid),'new_tour'=>$new['tour_id']??null,'new_rating'=>$nr,'new_wins'=>$new['wins']??null,'new_draws'=>$new['draws']??null,'new_losses'=>$new['losses']??null,'old_tour'=>$old['比賽']??null,'old_rating'=>$or,'old_wins'=>$old['勝']??null,'old_draws'=>$old['和']??null,'old_losses'=>$old['負']??null,'diff'=>$diff,'abs_diff'=>$abs];}
     usort($finalRows,static function($a,$b){$aa=$a['abs_diff']??INF;$bb=$b['abs_diff']??INF;return $aa===$bb?strcmp((string)$a['name'],(string)$b['name']):$bb<=>$aa;});$finalSummary['players']=count($finalRows);
     [$finalPageRows,$finalPage,$finalPages,$finalTotal]=rrReviewPage($finalRows,max(1,(int)($_GET['final_page']??1)),$perPage);
 ?>
     <div class="rr-cards">
-        <div class="rr-card"><div class="label">比較棋士</div><div class="value"><?= number_format($finalSummary['players']) ?></div></div><div class="rr-card bad"><div class="label">最後分數有變更</div><div class="value"><?= number_format($finalSummary['changed']) ?></div></div><div class="rr-card"><div class="label">重算新增</div><div class="value"><?= number_format($finalSummary['new_only']) ?></div></div><div class="rr-card"><div class="label">只存在舊 RANK</div><div class="value"><?= number_format($finalSummary['old_only']) ?></div></div><div class="rr-card bad"><div class="label">最後最大差異</div><div class="value"><?= number_format($finalSummary['max_abs_diff'],4) ?></div></div>
+        <div class="rr-card"><div class="label">比較棋士</div><div class="value"><?= number_format($finalSummary['players']) ?></div></div><div class="rr-card bad"><div class="label">最後分數有變更</div><div class="value"><?= number_format($finalSummary['changed']) ?></div></div><div class="rr-card"><div class="label">重算新增</div><div class="value"><?= number_format($finalSummary['new_only']) ?></div></div><div class="rr-card"><div class="label">只存在正式排名</div><div class="value"><?= number_format($finalSummary['old_only']) ?></div></div><div class="rr-card bad"><div class="label">最後最大差異</div><div class="value"><?= number_format($finalSummary['max_abs_diff'],4) ?></div></div>
     </div>
-    <?php if($historicalMax!==null): ?><div class="rr-panel"><div class="rr-panel-head"><div><h3>歷史逐場最大差異</h3><div class="rr-sub">這是所有歷史賽事中的最大值，不是最後排名差異</div></div></div><div class="rr-detail">賽號 <strong><?= h($historicalMax['tour_id']) ?></strong>「<?= h($historicalMax['tour_name']) ?>」，<?= h($historicalMax['player_name']) ?>：重算 <?= h(rrReviewFmt4($historicalMax['end_rating'])) ?>，舊 RANK <?= h(rrReviewFmt4($historicalMax['current_rating'])) ?>，差額 <?= h(number_format((float)$historicalMax['rating_diff'],4,'.','')) ?>。</div></div><?php endif; ?>
+    <?php if($historicalMax!==null): ?><div class="rr-panel"><div class="rr-panel-head"><div><h3>歷史逐場最大差異</h3><div class="rr-sub">這是所有歷史賽事中的最大值，不是最後排名差異</div></div></div><div class="rr-detail">賽號 <strong><?= h($historicalMax['tour_id']) ?></strong>「<?= h($historicalMax['tour_name']) ?>」，<?= h($historicalMax['player_name']) ?>：重算 <?= h(rrReviewFmt4($historicalMax['end_rating'])) ?>，正式排名 <?= h(rrReviewFmt4($historicalMax['current_rating'])) ?>，差額 <?= h(number_format((float)$historicalMax['rating_diff'],4,'.','')) ?>。</div></div><?php endif; ?>
     <div class="rr-panel"><div class="rr-panel-head"><div><h3>每位棋士最後一筆差異</h3><div class="rr-sub">依絕對差額由大到小，共 <?= number_format($finalTotal) ?> 位</div></div></div>
-        <div class="rr-table-wrap"><table class="rr-table"><thead><tr><th>棋士</th><th>重算最後賽號</th><th>重算績分</th><th>舊 RANK 最後賽號</th><th>舊績分</th><th>差額</th><th>重算 W/D/L</th><th>舊 W/D/L</th></tr></thead><tbody><?php foreach($finalPageRows as $row): $d=$row['diff']; ?><tr><td><a href="player.php?PLAYER=<?= rawurlencode((string)$row['player_id']) ?>"><?= h($row['name']) ?></a></td><td class="rr-num"><?= h($row['new_tour']??'—') ?></td><td class="rr-num"><?= h(rrReviewFmt4($row['new_rating'])) ?></td><td class="rr-num"><?= h($row['old_tour']??'—') ?></td><td class="rr-num"><?= h(rrReviewFmt4($row['old_rating'])) ?></td><td class="rr-num <?= $d===null?'':(abs((float)$d)<=0.0001?'rr-ok':'rr-change') ?>"><?= $d===null?'—':h(number_format((float)$d,4,'.','')) ?></td><td class="rr-num"><?= $row['new_wins']===null?'—':h($row['new_wins'].'/'.$row['new_draws'].'/'.$row['new_losses']) ?></td><td class="rr-num"><?= $row['old_wins']===null?'—':h($row['old_wins'].'/'.$row['old_draws'].'/'.$row['old_losses']) ?></td></tr><?php endforeach; ?></tbody></table></div><?php rrReviewPager('final_page',$finalPage,$finalPages,$finalTotal); ?>
+        <div class="rr-table-wrap"><table class="rr-table"><thead><tr><th>棋士</th><th>重算最後賽號</th><th>重算績分</th><th>正式排名 最後賽號</th><th>正式績分</th><th>差額</th><th>試算勝／和／負</th><th>正式勝／和／負</th></tr></thead><tbody><?php foreach($finalPageRows as $row): $d=$row['diff']; ?><tr><td><a href="player.php?PLAYER=<?= rawurlencode((string)$row['player_id']) ?>"><?= h($row['name']) ?></a></td><td class="rr-num"><?= h($row['new_tour']??'—') ?></td><td class="rr-num"><?= h(rrReviewFmt4($row['new_rating'])) ?></td><td class="rr-num"><?= h($row['old_tour']??'—') ?></td><td class="rr-num"><?= h(rrReviewFmt4($row['old_rating'])) ?></td><td class="rr-num <?= $d===null?'':($d==0?'rr-ok':'rr-change') ?>"><?= $d===null?'—':h(number_format((float)$d,4,'.','')) ?></td><td class="rr-num"><?= $row['new_wins']===null?'—':h($row['new_wins'].'/'.$row['new_draws'].'/'.$row['new_losses']) ?></td><td class="rr-num"><?= $row['old_wins']===null?'—':h($row['old_wins'].'/'.$row['old_draws'].'/'.$row['old_losses']) ?></td></tr><?php endforeach; ?></tbody></table></div><?php rrReviewPager('final_page',$finalPage,$finalPages,$finalTotal); ?>
     </div>
 <?php endif; ?>
 </div>

@@ -23,8 +23,7 @@ if ($scriptName === 'tour.php' || $scriptName === 'tourb.php') {
     $TT = ($safeTour === false || $safeTour === null) ? 1 : $safeTour;
 }
 
-// rank.php has already read DATE before including this file, so overwrite its
-// YY/Y5 variables. record.php reads DATE afterwards, so sanitize $_GET itself.
+// Normalize the requested date before selecting rankings or records.
 if ($scriptName === 'rank.php') {
     $safeDate = normalizeArchiveDateParam();
     $YY = $safeDate ?? date('Y-m-d');

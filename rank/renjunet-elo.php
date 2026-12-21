@@ -19,7 +19,8 @@ function rnPageUrl(array $params = []): string
 }
 
 $rnEmbedded = defined('RANK_ADMIN_EMBEDDED') && RANK_ADMIN_EMBEDDED;
-rnEloEnsureSchema($MYSQL);
+// 瀏覽與篩選只讀取資料。建表檢查由明確送出的重算流程負責。
+$_SESSION['elo_rebuild_csrf'] ??= bin2hex(random_bytes(32));
 
 // 手動同步直接使用使用者的 GitHub 工作流程頁面，不另需網站憑證。
 $rnLastImport = null;
@@ -40,8 +41,12 @@ if ($rnAsOf !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $rnAsOf)) $rnAsOf = '
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && (string)($_POST['action'] ?? '') === 'recalculate') {
     try {
+        if (!isset($_POST['confirm_elo']) || !hash_equals($_SESSION['elo_rebuild_csrf'], (string)($_POST['csrf'] ?? ''))) {
+            throw new RuntimeException('請重新載入並確認世界 Elo 重算。');
+        }
         @set_time_limit(0);
         rnEloRecalculate($MYSQL);
+        $_SESSION['elo_rebuild_csrf'] = bin2hex(random_bytes(32));
         $rnMessage = 'RenjuNet Elo 已依歷史 RIF 規則完整重算完成。';
     } catch (Throwable $e) {
         $rnError = $e->getMessage();
@@ -155,12 +160,17 @@ $runHistory = $MYSQL->query(
 <section class="rn-panel">
     <div class="rn-head">
         <div><h2>完整重算</h2><div class="rn-sub">歷史成績、rated 標記或棋士身份修正後，可重新建立全部歷史 RIF Elo。</div></div>
+        <details>
+        <summary>管理世界 Elo 重算</summary>
         <form method="post" onsubmit="return confirm('確定要依歷史 RIF Elo 規則完整重算嗎？')">
             <?php if ($rnEmbedded): ?><input type="hidden" name="view" value="rating-tools"><input type="hidden" name="tool" value="renjunet"><?php endif; ?>
             <input type="hidden" name="action" value="recalculate">
+            <input type="hidden" name="csrf" value="<?= rnH($_SESSION['elo_rebuild_csrf']) ?>">
+            <label><input type="checkbox" name="confirm_elo" required> 確認替換世界 Elo，後續台灣試算將使用新批次</label>
             <button class="btn danger" type="submit">完整重算 RENJUNET Elo</button>
-            <div class="danger-note">只替換 RENJUNET_ELO 計算結果，不修改 RenjuNet 原始比賽與對局。</div>
+            <div class="danger-note">保留世界原始對局與台灣正式排名。完成後請重新查看差異。</div>
         </form>
+        </details>
     </div>
     <?php if ($latestRun): ?>
     <div class="rn-table-wrap"><table class="rn-table"><tbody>

@@ -4,6 +4,16 @@ require_once __DIR__ . '/../rank/lib/rating.php';
 function assertRankGame(bool $pass,string $message): void {
     if (!$pass) throw new RuntimeException('台灣排名／GAME 同步測試失敗：'.$message);
 }
+foreach ([
+    [1798.9838499999998,1798.9839], [1918.6957499999999,1918.6958],
+    [1376.0426499999999,1376.0427], [1596.5546499999998,1596.5547],
+    [1977.5183499999998,1977.5184], [1798.98384999,1798.9838],
+] as [$raw,$rounded]) {
+    assertRankGame(rrRound4($raw)===$rounded, '四位中點取整');
+}
+assertRankGame(rrRatingDiff(1681.4362,1681.4361)===0.0001,'萬分位差異不可受浮點尾差影響');
+assertRankGame(rrRatingDiff(1681.4361,1681.4362)===-0.0001,'保留差值方向');
+
 $calculation=['rows'=>[
     '309:524'=>['tour_id'=>309,'player_id'=>524,'start_rating'=>2156.19003,'end_rating'=>2170.75,'wins'=>7,'draws'=>1,'losses'=>2],
     '309:100'=>['tour_id'=>309,'player_id'=>100,'start_rating'=>1850.5,'end_rating'=>1860.01,'wins'=>2,'draws'=>0,'losses'=>1],

@@ -175,9 +175,9 @@ $views = [
     'site-rules' => ['title' => '規則內容', 'table' => 'SITE_RULE_ITEM', 'desc' => '行棋規則與開局規則的兩層樹狀管理'],
 ];
 $ratingTools = [
-    'review' => ['title' => '台灣排名重算檢查', 'file' => 'rating-review.php', 'desc' => '整合逐場差異、完整性檢查與每位棋士最終差異，所有明細皆可分頁查看'],
-    'renjunet' => ['title' => 'RenjuNet Elo 重算', 'file' => 'renjunet-elo-embed.php', 'desc' => '依官方歷史 Rating List 與舊 RIF 規則重建 RenjuNet 歷史 Elo'],
-    'latest' => ['title' => '重算後最新排名', 'file' => 'rating-latest.php', 'desc' => '查看由歷史資料重新計算後的最新棋士排名'],
+    'latest' => ['title' => '最新試算', 'file' => 'rating-latest.php'],
+    'review' => ['title' => '差異與驗證', 'file' => 'rating-review.php'],
+    'renjunet' => ['title' => '世界 Elo', 'file' => 'renjunet-elo-embed.php'],
 ];
 
 $view = isset($_POST['view']) ? (string)$_POST['view'] : (isset($_GET['view']) ? (string)$_GET['view'] : 'players');
@@ -254,7 +254,9 @@ try {
             throw new RuntimeException('驗證碼失效，請重新整理頁面後再執行。');
         }
         require_once __DIR__ . '/lib/rating.php';
-        $rankRebuild = rrRebuildRankTable($MYSQL);
+        $preview = (string)($_POST['preview'] ?? '');
+        if ($preview === '' || !isset($_POST['confirm_rank'])) throw new RuntimeException('請先核對試算版本並確認重建。');
+        $rankRebuild = rrRebuildRankTable($MYSQL, $preview);
         $_SESSION['rank_rebuild_flash'] = '正式 RANK 已重建 ' . number_format((int)$rankRebuild['rows']) .
             ' 筆，同步更新 GAME 起始分數 ' . number_format((int)$rankRebuild['game_rows']) .
             ' 局；更新前資料保留在 ' . $rankRebuild['backup_table'] . ' 與 ' .
@@ -700,25 +702,37 @@ try {
 </head>
 <body>
 <div class="app">
-<?php $rankTopbarActive = $view; require __DIR__ . '/topbar.php'; ?>
+<?php $rankTopbarActive = $view === 'rating-tools' ? 'ranking' : $view; require __DIR__ . '/topbar.php'; ?>
 
 <main class="main">
 
+<?php if ($view === 'ranking' || $view === 'rating-tools'): ?>
+    <section class="panel tools-panel">
+        <nav class="tool-tabs" aria-label="排名與等級分">
+            <a class="tool-tab <?= $view === 'ranking' ? 'active' : '' ?>" href="./?view=ranking">正式排名</a>
+            <?php foreach ($ratingTools as $key => $meta): ?>
+                <a class="tool-tab <?= $view === 'rating-tools' && $tool === $key ? 'active' : '' ?>" href="<?= h(listUrl('rating-tools', '', '', ['tool' => $key])) ?>"><?= h($meta['title']) ?></a>
+            <?php endforeach; ?>
+            <a class="tool-tab export" href="../riftw/rank.php" target="_blank" rel="noopener">查看前台排名 ↗</a>
+        </nav>
+        <?php
+        $source = $MYSQL->query('SELECT database_date,imported_at FROM RENJUNET_IMPORT ORDER BY imported_at DESC,id DESC LIMIT 1')->fetch(PDO::FETCH_ASSOC);
+        $batch = $MYSQL->query('SELECT id,finished_at FROM RENJUNET_ELO_RUN WHERE id=(SELECT MAX(run_id) FROM RENJUNET_ELO)')->fetch(PDO::FETCH_ASSOC);
+        $official = $MYSQL->query('SELECT COUNT(*) AS n, MAX(比賽) AS last_tour FROM UI_RANK')->fetch(PDO::FETCH_ASSOC);
+        ?>
+        <div class="tool-description" style="flex-wrap:wrap">
+            <strong>正式排名 <?= number_format($official['n']) ?> 筆 · 最後賽號 <?= (int)$official['last_tour'] ?></strong>
+            <span>世界資料 <?= h($source['database_date'] ?? '未匯入') ?></span>
+            <span>使用中 Elo <?= $batch ? '#' . (int)$batch['id'] . ' · ' . h($batch['finished_at']) : '尚無批次' ?></span>
+            <?php if ($source && $batch && $source['imported_at'] > $batch['finished_at']): ?>
+                <strong style="color:#92400e">世界資料已更新，台灣試算仍使用第 <?= (int)$batch['id'] ?> 批 Elo。</strong>
+            <?php endif; ?>
+        </div>
+    </section>
+<?php endif; ?>
 <?php if ($view === 'rating-tools'): ?>
     <section class="panel tools-panel">
-        <div class="tool-tabs">
-            <?php foreach ($ratingTools as $key => $meta): ?>
-                <a class="tool-tab <?= $tool === $key ? 'active' : '' ?>" href="<?= h(listUrl('rating-tools', '', '', ['tool' => $key])) ?>"><?= h($meta['title']) ?></a>
-            <?php endforeach; ?>
-        </div>
-        <div class="tool-description"><strong><?= h($ratingTools[$tool]['title']) ?></strong><span><?= h($ratingTools[$tool]['desc']) ?></span></div>
-        <?php if ($tool === 'review'): ?>
-            <?php require __DIR__ . '/rating-review.php'; ?>
-        <?php elseif ($tool === 'latest'): ?>
-            <?php require __DIR__ . '/rating-latest.php'; ?>
-        <?php else: ?>
-            <iframe class="tool-frame" src="<?= h($ratingTools[$tool]['file']) ?>" title="<?= h($ratingTools[$tool]['title']) ?>"></iframe>
-        <?php endif; ?>
+        <?php require __DIR__ . '/' . $ratingTools[$tool]['file']; ?>
     </section>
 
 <?php elseif ($view === 'site-rules'): ?>

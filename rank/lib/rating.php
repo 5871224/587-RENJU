@@ -22,7 +22,13 @@ function rrBaseRating(int $level): int
 
 function rrRound4(float $value): float
 {
-    return round($value, 4, PHP_ROUND_HALF_UP);
+    // 消除計算累積的浮點尾差，例如 1798.9838499999998 應按中點進位。
+    return round(round($value, 9, PHP_ROUND_HALF_UP), 4, PHP_ROUND_HALF_UP);
+}
+
+function rrRatingDiff(float $new, float $old): float
+{
+    return ((int)round($new * 10000) - (int)round($old * 10000)) / 10000;
 }
 
 function rrExpected(float $self, float $opponent): float
@@ -192,6 +198,7 @@ function rrRecalculateHistory(PDO $db): array
     $rows = [];
     $warnings = [];
     $tourSummaries = [];
+    $changedStarts = 0;
 
     foreach ($tournaments as $tourId => $tour) {
         $games = $gamesByTournament[$tourId] ?? [];
@@ -311,6 +318,10 @@ function rrRecalculateHistory(PDO $db): array
 
             $rating1 = (float)$work[$p1]['start_rating'];
             $rating2 = (float)$work[$p2]['start_rating'];
+            if (rrRatingDiff($rating1, (float)$game['P1分']) != 0 || rrRatingDiff($rating2, (float)$game['P2分']) != 0) {
+                $changedStarts++;
+            }
+
 
             if ((int)$work[$p1]['history_games'] < 15) {
                 $work[$p1]['accumulator'] += $rating2;
@@ -403,6 +414,8 @@ function rrRecalculateHistory(PDO $db): array
         'tournaments' => $tournaments,
         'rows' => $rows,
         'tour_summaries' => $tourSummaries,
+        'changed_starts' => $changedStarts,
+        'game_version' => hash('sha256', serialize($gamesByTournament)),
         'warnings' => $warnings,
     ];
 }
@@ -425,6 +438,7 @@ function rrCompareWithCurrent(PDO $db, array $calculation): array
 
     $comparisons = [];
     $ratingMatches = 0;
+    $overTolerance = 0;
     $countMatches = 0;
     $fullMatches = 0;
     $missingCurrent = 0;
@@ -433,8 +447,9 @@ function rrCompareWithCurrent(PDO $db, array $calculation): array
 
     foreach ($calculation['rows'] as $key => $computed) {
         $existing = $current[$key] ?? null;
-        $ratingDiff = $existing ? ((float)$computed['end_rating'] - (float)$existing['rating']) : null;
-        $ratingMatch = $existing !== null && abs((float)$ratingDiff) <= 0.0001;
+        $ratingDiff = $existing ? rrRatingDiff((float)$computed['end_rating'], (float)$existing['rating']) : null;
+        $ratingMatch = $existing !== null && $ratingDiff == 0;
+        if ($ratingDiff !== null && abs($ratingDiff) > 0.0001) $overTolerance++;
         $countMatch = $existing !== null
             && (int)$computed['wins'] === (int)$existing['wins']
             && (int)$computed['draws'] === (int)$existing['draws']
@@ -497,14 +512,19 @@ function rrCompareWithCurrent(PDO $db, array $calculation): array
     }
 
     ksort($tourStats, SORT_NUMERIC);
+    ksort($current);
+    $officialVersion = hash('sha256', serialize($current));
 
     return [
+        'official_version' => $officialVersion,
+        'preview_version' => hash('sha256', serialize([$officialVersion, $calculation['game_version'], $calculation['rows']])),
         'rows' => $comparisons,
         'tour_stats' => $tourStats,
         'summary' => [
             'computed_rows' => count($calculation['rows']),
             'current_rows' => count($current),
             'rating_matches' => $ratingMatches,
+            'over_tolerance' => $overTolerance,
             'count_matches' => $countMatches,
             'full_matches' => $fullMatches,
             'missing_current' => $missingCurrent,
@@ -536,7 +556,7 @@ function rrGameStartRatings(array $calculation): array
 }
 
 // 保留實體表與外鍵。備份、重建和驗證共用同一個交易。
-function rrRebuildRankTable(PDO $db): array
+function rrRebuildRankTable(PDO $db, string $previewVersion): array
 {
     require_once __DIR__ . '/../transactions.php';
     require_once __DIR__ . '/game-copy.php';
@@ -558,6 +578,10 @@ function rrRebuildRankTable(PDO $db): array
             $db->query("SELECT 1 FROM `$table` FOR UPDATE")->closeCursor();
         }
         $calculation = rrRecalculateHistory($db);
+        $version = rrCompareWithCurrent($db, $calculation)['preview_version'];
+        if (!hash_equals($version, $previewVersion)) {
+            throw new RuntimeException('排名、對局或試算結果已改變，請重新核對預覽。');
+        }
         $computed = $calculation['rows'];
         if (!$computed) throw new RuntimeException('重算結果為空，禁止重建正式排名。');
         $starts = rrGameStartRatings($calculation);

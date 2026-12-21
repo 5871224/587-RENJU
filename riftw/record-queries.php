@@ -7,38 +7,19 @@
 function recordRateBoards($db, string $today, string $fiveYearsAgo, bool $includeShortRecords = false): array
 {
     $empty = ['score'=>[], 'wins'=>[], 'draws'=>[], 'games'=>[]];
-    $limitStmt = $db->prepare("SELECT MAX(賽號) FROM UI_TOURNAMENT WHERE 結束<=?");
-    $limitStmt->execute([$today]);
-    $lastTour = (int)$limitStmt->fetchColumn();
-    $limitStmt->execute([$fiveYearsAgo]);
-    $oldTour = (int)$limitStmt->fetchColumn();
-    $limitStmt->closeCursor();
-    if ($lastTour === 0) return $empty;
-
+    require_once __DIR__ . '/rank-queries.php';
     $minimumGames = $includeShortRecords ? 1 : 15;
-    // 一次計算所有棋士的五年勝和負差額，取代原本四段近乎相同的 SQL。
-    $sql = "SELECT S.*, ROUND((S.勝 + S.和 * 0.5)*100/S.對局數,2) AS 得分率,
+    // 累計排名相減會混入日期倒序的組別，直接統計五年內的正式對局。
+    $sql = "SELECT S.*, P.姓名, ROUND((S.勝 + S.和 * 0.5)*100/S.對局數,2) AS 得分率,
                ROUND(S.勝*100/S.對局數,2) AS 勝率,
                ROUND(S.和*100/S.對局數,2) AS 和棋率,
                ROUND(S.對局數/5,1) AS 年平均
-            FROM (
-                SELECT P.代號, P.姓名,
-                    (R.勝-COALESCE(R5.勝,0)) AS 勝,
-                    (R.和-COALESCE(R5.和,0)) AS 和,
-                    (R.負-COALESCE(R5.負,0)) AS 負,
-                    (R.勝+R.和+R.負-COALESCE(R5.勝,0)-COALESCE(R5.和,0)-COALESCE(R5.負,0)) AS 對局數
-                FROM (
-                    SELECT 代號, MAX(比賽) AS 最近,
-                        MAX(CASE WHEN 比賽 <= {$oldTour} THEN 比賽 ELSE NULL END) AS 五年前
-                    FROM `UI_RANK` WHERE 比賽 <= {$lastTour} GROUP BY 代號
-                ) H
-                JOIN `UI_RANK` R ON R.代號=H.代號 AND R.比賽=H.最近
-                JOIN UI_PLAYER P ON P.代號=H.代號 AND P.顯示=1
-                LEFT JOIN `UI_RANK` R5 ON R5.代號=H.代號 AND R5.比賽=H.五年前
-                WHERE H.最近 > {$oldTour}
-                  AND R.勝+R.和+R.負-COALESCE(R5.勝,0)-COALESCE(R5.和,0)-COALESCE(R5.負,0) >= {$minimumGames}
-            ) S";
-    $rows = $db->query($sql)->fetchAll(PDO::FETCH_ASSOC);
+            FROM (" . rankingGameTotalsSql() . ") S
+            JOIN UI_PLAYER P ON P.代號=S.代號 AND P.顯示=1
+            WHERE S.對局數 >= {$minimumGames}";
+    $stmt = $db->prepare($sql);
+    $stmt->execute([$fiveYearsAgo, $today]);
+    $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
     $keys = [
         'score' => ['得分率','勝','和'],
         'wins' => ['勝率','勝','和'],
