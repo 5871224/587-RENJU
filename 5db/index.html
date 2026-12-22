@@ -1176,6 +1176,19 @@ html body {
   #vcf-workspace-mode .vcf-puzzle-controls {gap:8px;padding-top:8px}
   #vcf-workspace-mode .vcf-puzzle-controls button {margin-left:auto}
 }
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes stone-bounce {
+    0%   { transform:scale(1.4) }
+    50%  { transform:scale(.8) }
+    75%  { transform:scale(1.1) }
+    100% { transform:scale(1) }
+  }
+  #board-svg .stone-placed {
+    transform-box:fill-box;
+    transform-origin:center;
+    animation:stone-bounce 400ms ease-out;
+  }
+}
 </style></head>
 <body>
 <script>document.addEventListener('dblclick', event => event.preventDefault(), { passive: false });</script>
@@ -1876,10 +1889,23 @@ engine._initP
     record.playAt(move);
   }, true);
 
+  // BD1 redraws the full SVG before notifying us of the source of the change.
+  let addedStone = -1;
+  window.addEventListener("vcf-board-changed", ({detail}) => {
+    const index = addedStone;
+    addedStone = -1;
+    if (index >= 0 && (detail.source === "manual" || detail.source === "puzzle-setup")) {
+      stoneEls[index]?.classList.add("stone-placed");
+    }
+  });
+
   function renderBoard(arr, next = 1) {
+    addedStone = -1;
     const source = arr && typeof arr.length === "number" ? arr : [];
     for (let i = 0; i < 225; i++) {
-      board[i] = Number(source[i]) === 1 ? 1 : Number(source[i]) === 2 ? 2 : 0;
+      const stone = Number(source[i]);
+      if (!board[i] && (stone === 1 || stone === 2)) addedStone = i;
+      board[i] = stone === 1 || stone === 2 ? stone : 0;
       drawStone(i);
     }
     nextColor = next === 2 ? 2 : 1;
