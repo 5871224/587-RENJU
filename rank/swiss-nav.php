@@ -22,7 +22,7 @@ try {
 
     $label = trim((string)($current['賽標'] ?? ''));
     if ($label !== '') {
-        $sameStmt = $MYSQL->prepare('SELECT `賽號`,`賽名`,`賽標`,`開始`,`結束`,`賽制` FROM `UI_TOURNAMENT` WHERE event_id=? ORDER BY `賽號` ASC');
+        $sameStmt = $MYSQL->prepare('SELECT `賽號`,`賽名`,`賽標`,`開始`,`結束`,`賽制` FROM `UI_TOURNAMENT_DETAIL` WHERE event_id=? ORDER BY `賽號` ASC');
         $sameStmt->execute([$current['event_id']]);
         $same = $sameStmt->fetchAll(PDO::FETCH_ASSOC);
 
@@ -52,11 +52,11 @@ try {
     } else {
         $same = [$current];
 
-        $prevStmt = $MYSQL->prepare('SELECT `賽號`,`賽標` FROM `UI_TOURNAMENT` WHERE `賽號`<? ORDER BY `賽號` DESC LIMIT 1');
+        $prevStmt = $MYSQL->prepare('SELECT `賽號`,`賽標` FROM `UI_TOURNAMENT_DETAIL` WHERE `賽號`<? ORDER BY `賽號` DESC LIMIT 1');
         $prevStmt->execute([$tour]);
         $previous = $prevStmt->fetch(PDO::FETCH_ASSOC) ?: null;
 
-        $nextStmt = $MYSQL->prepare('SELECT `賽號`,`賽標` FROM `UI_TOURNAMENT` WHERE `賽號`>? ORDER BY `賽號` ASC LIMIT 1');
+        $nextStmt = $MYSQL->prepare('SELECT `賽號`,`賽標` FROM `UI_TOURNAMENT_DETAIL` WHERE `賽號`>? ORDER BY `賽號` ASC LIMIT 1');
         $nextStmt->execute([$tour]);
         $next = $nextStmt->fetch(PDO::FETCH_ASSOC) ?: null;
     }

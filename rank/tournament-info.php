@@ -20,24 +20,12 @@ function eventInfoHtml(string $input): ?string
 // 舊版回復時仍可讀取賽標與第一組的資訊。正式讀取一律以賽事主表為準。
 function syncEventLegacy(PDO $db, int $id): void
 {
+    if (!$db->query("SHOW COLUMNS FROM TOURNAMENT LIKE 'legacy_event_name'")->fetch()) return;
     $event = tournamentEvent($db, $id);
     $first = $db->prepare('SELECT MIN(賽號) FROM UI_TOURNAMENT WHERE event_id=?');
     $first->execute([$id]);
     $db->prepare('UPDATE UI_TOURNAMENT SET 賽標=?, 比賽資訊=CASE WHEN 賽號=? THEN ? ELSE NULL END WHERE event_id=?')
         ->execute([$event['賽標'], $first->fetchColumn(), $event['比賽資訊'], $id]);
-}
-
-function loadTournamentInfo(PDO $db, array &$rows): void
-{
-    if (!$rows) return;
-    $ids = array_unique(array_column($rows, 'event_id'));
-    $in = implode(',', array_fill(0, count($ids), '?'));
-    $stmt = $db->prepare("SELECT event_id, 比賽資訊 FROM UI_TOURNAMENT_EVENT WHERE event_id IN ($in)");
-    $stmt->execute(array_values($ids));
-    $shared = $stmt->fetchAll(PDO::FETCH_KEY_PAIR);
-    foreach ($rows as &$row) {
-        $row['比賽資訊'] = $shared[$row['event_id']] ?? null;
-    }
 }
 
 function tournamentInfoChange(PDO $db, array $fields, array $original, bool $delete): array

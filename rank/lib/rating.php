@@ -143,6 +143,7 @@ function rrRenjuNetRatingAt(
  */
 function rrRecalculateHistory(PDO $db): array
 {
+    $eloBatch = (int)$db->query('SELECT MAX(run_id) FROM RENJUNET_ELO')->fetchColumn();
     $players = [];
     $stmtPlayers = $db->query('SELECT `代號`,`姓名`,`顯示`,`ID`,`RIF`,`國家` FROM `UI_PLAYER`');
     foreach ($stmtPlayers->fetchAll(PDO::FETCH_ASSOC) as $row) {
@@ -415,6 +416,7 @@ function rrRecalculateHistory(PDO $db): array
         'rows' => $rows,
         'tour_summaries' => $tourSummaries,
         'changed_starts' => $changedStarts,
+        'elo_batch' => $eloBatch,
         'game_version' => hash('sha256', serialize($gamesByTournament)),
         'warnings' => $warnings,
     ];
@@ -517,7 +519,7 @@ function rrCompareWithCurrent(PDO $db, array $calculation): array
 
     return [
         'official_version' => $officialVersion,
-        'preview_version' => hash('sha256', serialize([$officialVersion, $calculation['game_version'], $calculation['rows']])),
+        'preview_version' => hash('sha256', serialize([$calculation['elo_batch'], $officialVersion, $calculation['game_version'], $calculation['rows']])),
         'rows' => $comparisons,
         'tour_stats' => $tourStats,
         'summary' => [
@@ -578,9 +580,10 @@ function rrRebuildRankTable(PDO $db, string $previewVersion): array
             $db->query("SELECT 1 FROM `$table` FOR UPDATE")->closeCursor();
         }
         $calculation = rrRecalculateHistory($db);
+        if (!$calculation['elo_batch']) throw new RuntimeException('缺少世界 Elo 批次，無法重建。');
         $version = rrCompareWithCurrent($db, $calculation)['preview_version'];
         if (!hash_equals($version, $previewVersion)) {
-            throw new RuntimeException('排名、對局或試算結果已改變，請重新核對預覽。');
+            throw new RuntimeException('世界 Elo 批次、排名、對局或試算結果已改變，請重新核對預覽。');
         }
         $computed = $calculation['rows'];
         if (!$computed) throw new RuntimeException('重算結果為空，禁止重建正式排名。');

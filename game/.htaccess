@@ -1,0 +1,2 @@
+RewriteEngine On
+RewriteRule ^([0-9]{6})\.htm$ archive.php?code=$1 [L]

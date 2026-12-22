@@ -250,6 +250,7 @@ function sriTournamentOptions(PDO $db, string $column): array {
 /** 防止欄位長度被 MySQL 截斷；同時避免以補丁欄位造成默默漏存。 */
 function sriCheckTournamentColumns(PDO $db, array $values): void {
     $columns = swissTableColumns($db, 'TOURNAMENT');
+    unset($values['賽標']);
     foreach ($values as $name => $value) {
         if (!isset($columns[$name])) throw new RuntimeException('TOURNAMENT 缺少「' . $name . '」欄位，無法完整匯入。');
         if (preg_match('/^(?:var)?char\((\d+)\)/i', (string)$columns[$name]['Type'], $matches) &&
@@ -393,6 +394,7 @@ function sriCommit(PDO $db, int $sourceId, string $database, array $snapshot, st
                 $details['event_id'] = (int)$db->lastInsertId();
             }
             if ($details['戰績'] === '') $details['戰績'] = null;
+            if (!isset(swissTableColumns($db, 'TOURNAMENT')['賽標'])) unset($details['賽標']);
             sriInsert($db, 'TOURNAMENT', array_merge(['賽號' => $tourNo], $details));
         }
 

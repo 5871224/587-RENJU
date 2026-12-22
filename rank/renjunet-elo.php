@@ -166,7 +166,7 @@ $runHistory = $MYSQL->query(
             <?php if ($rnEmbedded): ?><input type="hidden" name="view" value="rating-tools"><input type="hidden" name="tool" value="renjunet"><?php endif; ?>
             <input type="hidden" name="action" value="recalculate">
             <input type="hidden" name="csrf" value="<?= rnH($_SESSION['elo_rebuild_csrf']) ?>">
-            <label><input type="checkbox" name="confirm_elo" required> 確認替換世界 Elo，後續台灣試算將使用新批次</label>
+            <label><input type="checkbox" name="confirm_elo" required> 確認替換世界 Elo，後續台灣績分試算將以新批次追溯全部歷史，正式績分須另行確認重建</label>
             <button class="btn danger" type="submit">完整重算 RENJUNET Elo</button>
             <div class="danger-note">保留世界原始對局與台灣正式排名。完成後請重新查看差異。</div>
         </form>

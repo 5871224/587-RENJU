@@ -94,6 +94,7 @@ try {
 <?php else: ?>
     <div class="rr-note">
         正式版本 <code><?= h(substr($comparison['official_version'], 0, 12)) ?></code> ·
+        世界 Elo #<?= (int)$calculation['elo_batch'] ?> · 依最新批次追溯全部歷史，各場取開賽日前的等級分。只有確認重建才會更新正式績分。<br>
         試算版本 <code><?= h(substr($comparison['preview_version'], 0, 12)) ?></code> ·
         起始績分異動 <?= number_format($calculation['changed_starts']) ?> 局 ·
         績分差距超過 0.0001 共 <?= number_format($comparison['summary']['over_tolerance']) ?> 筆

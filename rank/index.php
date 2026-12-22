@@ -293,6 +293,9 @@ try {
             $columns = ['賽號','event_id','賽名','開始','結束','棋譜','戰績','比賽資訊','戰績表','等級','地點','規則','賽制'];
             if ($searchField === '賽標') $searchField = 'event_id';
         }
+        if ($table === 'DEN') $columns = ['序號','代號','姓名','原因','段位','段數','賽號','日期'];
+        if ($table === 'SUMMARY') $columns = ['序號','日期','賽號','代號','姓名','摘要','頭銜'];
+        if (in_array($table, ['DEN','SUMMARY'], true)) $writeColumns = array_keys($columnMeta);
         if ($table === 'SITE_RULE_ITEM') $columns = ['id','page_slug','title','content_text','sort_order','is_visible'];
         if (!$primaryKeys && $table === 'SUMMARY' && isset($columnMeta['序號'])) $primaryKeys[] = '序號';
         if (!$primaryKeys) throw new RuntimeException($table . ' 沒有主鍵，無法安全修改資料。');
@@ -466,7 +469,7 @@ try {
                 $fields['event_id'] = $infoChange['event']['event_id'];
                 $fields['賽標'] = $infoChange['event']['賽標'];
                 unset($fields['比賽資訊']);
-                $writeColumns = array_merge($columns, ['賽標']);
+                $writeColumns = array_keys($columnMeta);
             }
             $insertColumns = [];
             $placeholders = [];
@@ -526,7 +529,7 @@ try {
                 $fields['event_id'] = $infoChange['event']['event_id'];
                 $fields['賽標'] = $infoChange['event']['賽標'];
                 if ($infoChange['old'] !== (int)$fields['event_id']) $fields['比賽資訊'] = '';
-                $writeColumns = array_merge($columns, ['賽標']);
+                $writeColumns = array_keys($columnMeta);
             }
             $sets = [];
             $params = [];
@@ -669,13 +672,6 @@ try {
             $stmt = $MYSQL->prepare($sql);
             $stmt->execute($params);
             $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
-        }
-        if ($table === 'TOURNAMENT') {
-            if ($editRow) {
-                $editing = [&$editRow];
-                loadTournamentInfo($MYSQL, $editing);
-            }
-            loadTournamentInfo($MYSQL, $rows);
         }
     } else {
         http_response_code(404);

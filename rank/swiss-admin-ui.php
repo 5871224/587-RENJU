@@ -188,14 +188,14 @@ function swissGroupInfo(PDO $db, int $tour): array {
     $label = trim((string)($current['賽標'] ?? ''));
     if ($label === '') $same = [$current];
     else {
-        $stmt = $db->prepare('SELECT `賽號`,`賽名`,`賽標` FROM `UI_TOURNAMENT` WHERE event_id=? ORDER BY `賽號` ASC');
+        $stmt = $db->prepare('SELECT `賽號`,`賽名`,`賽標` FROM `UI_TOURNAMENT_DETAIL` WHERE event_id=? ORDER BY `賽號` ASC');
         $stmt->execute([$current['event_id']]);
         $same = $stmt->fetchAll(PDO::FETCH_ASSOC);
     }
-    $stmt = $db->prepare("SELECT `賽號`,`賽名`,`賽標` FROM `UI_TOURNAMENT` WHERE `賽號` < ? AND event_id <> ? ORDER BY `賽號` DESC LIMIT 1");
+    $stmt = $db->prepare("SELECT `賽號`,`賽名`,`賽標` FROM `UI_TOURNAMENT_DETAIL` WHERE `賽號` < ? AND event_id <> ? ORDER BY `賽號` DESC LIMIT 1");
     $stmt->execute([$tour, $current['event_id']]);
     $previous = $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
-    $stmt = $db->prepare("SELECT `賽號`,`賽名`,`賽標` FROM `UI_TOURNAMENT` WHERE `賽號` > ? AND event_id <> ? ORDER BY `賽號` ASC LIMIT 1");
+    $stmt = $db->prepare("SELECT `賽號`,`賽名`,`賽標` FROM `UI_TOURNAMENT_DETAIL` WHERE `賽號` > ? AND event_id <> ? ORDER BY `賽號` ASC LIMIT 1");
     $stmt->execute([$tour, $current['event_id']]);
     $next = $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
     return ['current'=>$current,'same'=>$same,'previous'=>$previous,'next'=>$next,'label'=>$label];

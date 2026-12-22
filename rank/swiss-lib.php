@@ -228,7 +228,7 @@ const RANK_UI_FIELDS = [
 ];
 
 function rankReadTable(string $table): string {
-    return in_array($table, ['DEN','SUMMARY','MEIJIN'], true) ? 'UI_' . $table . '_DETAIL' : rankUiTable($table);
+    return in_array($table, ['TOURNAMENT','DEN','SUMMARY','MEIJIN'], true) ? 'UI_' . $table . '_DETAIL' : rankUiTable($table);
 }
 
 function rankUiTable(string $table): string {
