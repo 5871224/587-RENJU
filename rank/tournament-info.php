@@ -17,17 +17,6 @@ function eventInfoHtml(string $input): ?string
     return $html;
 }
 
-// 舊版回復時仍可讀取賽標與第一組的資訊。正式讀取一律以賽事主表為準。
-function syncEventLegacy(PDO $db, int $id): void
-{
-    if (!$db->query("SHOW COLUMNS FROM TOURNAMENT LIKE 'legacy_event_name'")->fetch()) return;
-    $event = tournamentEvent($db, $id);
-    $first = $db->prepare('SELECT MIN(賽號) FROM UI_TOURNAMENT WHERE event_id=?');
-    $first->execute([$id]);
-    $db->prepare('UPDATE UI_TOURNAMENT SET 賽標=?, 比賽資訊=CASE WHEN 賽號=? THEN ? ELSE NULL END WHERE event_id=?')
-        ->execute([$event['賽標'], $first->fetchColumn(), $event['比賽資訊'], $id]);
-}
-
 function tournamentInfoChange(PDO $db, array $fields, array $original, bool $delete): array
 {
     $oldId = null;
@@ -39,7 +28,7 @@ function tournamentInfoChange(PDO $db, array $fields, array $original, bool $del
             throw new RuntimeException('所屬賽事已變更，請重新載入。');
         }
     }
-    if ($delete) return ['old'=>$oldId, 'event'=>null, 'changed'=>false];
+    if ($delete) return ['event'=>null, 'changed'=>false];
     $event = tournamentEvent($db, (int)($fields['event_id'] ?? 0));
     $input = trim(str_replace(["\r\n", "\r"], "\n", (string)($fields['比賽資訊'] ?? '')));
     $changed = $original ? array_key_exists('比賽資訊', $fields) && hash('sha256', $input) !== ($original['infoHash'] ?? '') : $input !== '';
@@ -52,7 +41,7 @@ function tournamentInfoChange(PDO $db, array $fields, array $original, bool $del
     if ($changed && $original && hash('sha256', trim((string)$event['比賽資訊'])) !== ($original['infoHash'] ?? '')) {
         throw new RuntimeException('比賽資訊已更新，請重新載入。');
     }
-    return ['old'=>$oldId, 'event'=>$event, 'changed'=>$changed, 'html'=>$changed ? eventInfoHtml($input) : null];
+    return ['event'=>$event, 'changed'=>$changed, 'html'=>$changed ? eventInfoHtml($input) : null];
 }
 
 function saveTournamentInfo(PDO $db, array $change): void
@@ -66,6 +55,4 @@ function saveTournamentInfo(PDO $db, array $change): void
             throw new RuntimeException('共用資訊已被更新，組別變更已取消。請重新核對。');
         }
     }
-    if ($change['old'] && $change['old'] !== $id) syncEventLegacy($db, $change['old']);
-    if ($id && ($change['changed'] || $id !== $change['old'])) syncEventLegacy($db, $id);
 }

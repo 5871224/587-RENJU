@@ -2,7 +2,6 @@
 require_once __DIR__ . '/login.php';
 require_once __DIR__ . '/swiss-table-render.php';
 require_once __DIR__ . '/swiss-sequence.php';
-require_once __DIR__ . '/history-fields.php';
 
 $tour = max(0, (int)($_POST['TOUR'] ?? $_GET['TOUR'] ?? 0));
 $ajax = isset($_POST['ajax']) || strtolower((string)($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '')) === 'xmlhttprequest';
@@ -60,11 +59,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $values = [
                     '日期' => $date,
                     '代號' => $player,
-                    '姓名' => $name,
                     '摘要' => $summary,
                     '頭銜' => $title,
                 ];
-                historyKeepSnapshot($MYSQL, 'SUMMARY', $values, $recordId);
                 $columns = swissTableColumns($MYSQL, 'SUMMARY');
                 $sets = [];
                 $params = [];
@@ -92,7 +89,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 '日期' => $date,
                 '賽號' => $tour,
                 '代號' => $player,
-                '姓名' => $name,
                 '摘要' => $summary,
                 '頭銜' => $title,
             ]);

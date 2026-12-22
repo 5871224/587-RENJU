@@ -394,7 +394,7 @@ function sriCommit(PDO $db, int $sourceId, string $database, array $snapshot, st
                 $details['event_id'] = (int)$db->lastInsertId();
             }
             if ($details['戰績'] === '') $details['戰績'] = null;
-            if (!isset(swissTableColumns($db, 'TOURNAMENT')['賽標'])) unset($details['賽標']);
+            unset($details['賽標']);
             sriInsert($db, 'TOURNAMENT', array_merge(['賽號' => $tourNo], $details));
         }
 

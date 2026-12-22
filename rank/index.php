@@ -420,7 +420,7 @@ try {
         if ($action === 'create') {
             $fields = isset($_POST['field']) && is_array($_POST['field']) ? $_POST['field'] : [];
             if (in_array($table, ['DEN','SUMMARY','MEIJIN'], true)) {
-                $fields = historyFields($MYSQL, $table, $fields, []);
+                $fields = historyFields($MYSQL, $table, $fields);
             }
             if ($table === 'GAME' && isset($columnMeta['對局編號'])) {
                 $fields = rankGameFields($fields);
@@ -438,7 +438,7 @@ try {
 
             if (in_array($table, ['DEN', 'SUMMARY'], true)) {
                 $values = [];
-                foreach ($columns as $column) {
+                foreach ($writeColumns as $column) {
                     if ($column === '序號') continue;
                     $meta = $columnMeta[$column] ?? [];
                     $raw = $fields[$column] ?? '';
@@ -467,7 +467,6 @@ try {
             }
             if ($table === 'TOURNAMENT') {
                 $fields['event_id'] = $infoChange['event']['event_id'];
-                $fields['賽標'] = $infoChange['event']['賽標'];
                 unset($fields['比賽資訊']);
                 $writeColumns = array_keys($columnMeta);
             }
@@ -502,7 +501,7 @@ try {
             }
             $fields = isset($_POST['field']) && is_array($_POST['field']) ? $_POST['field'] : [];
             if (in_array($table, ['DEN','SUMMARY','MEIJIN'], true)) {
-                $fields = historyFields($MYSQL, $table, $fields, $original);
+                $fields = historyFields($MYSQL, $table, $fields);
             }
             if ($table === 'GAME' && isset($columnMeta['對局編號'])) {
                 $fields = rankGameFields($fields);
@@ -527,8 +526,6 @@ try {
             if ($table === 'TOURNAMENT') {
                 unset($fields['比賽資訊']);
                 $fields['event_id'] = $infoChange['event']['event_id'];
-                $fields['賽標'] = $infoChange['event']['賽標'];
-                if ($infoChange['old'] !== (int)$fields['event_id']) $fields['比賽資訊'] = '';
                 $writeColumns = array_keys($columnMeta);
             }
             $sets = [];

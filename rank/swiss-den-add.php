@@ -64,7 +64,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($rank === '') {
                 $rank = swissNextDan((string)$p['rank'])['段位'];
             }
-            [$rank, $rankNumber] = historyGrade($grades, $rank);
+            [, $rankNumber] = historyGrade($grades, $rank);
 
             $reason = trim((string)($row['reason'] ?? ''));
             if ($reason === '') {
@@ -80,13 +80,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 $values = [
                     '代號' => $id,
-                    '姓名' => $p['name'],
                     '原因' => $reason,
-                    '段位' => $rank,
                     '段數' => $rankNumber,
                     '日期' => $date,
                 ];
-                historyKeepSnapshot($MYSQL, 'DEN', $values, $recordId);
                 $columns = swissTableColumns($MYSQL, 'DEN');
                 $sets = [];
                 $params = [];
@@ -115,9 +112,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             swissInsertChronological($MYSQL, 'DEN', [
                 '代號' => $id,
-                '姓名' => $p['name'],
                 '原因' => $reason,
-                '段位' => $rank,
                 '段數' => $rankNumber,
                 '賽號' => $tour,
                 '日期' => $date,

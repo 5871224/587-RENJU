@@ -11,18 +11,16 @@ function historyGrade(array $grades, string $input): array {
     return [$label, (int)$grades[$label]];
 }
 
-function historyPerson(PDO $db, $value, string $role): string {
+function historyPerson(PDO $db, $value, string $role): void {
     $id = filter_var($value, FILTER_VALIDATE_INT);
     if (!$id || $id < 1) throw new RuntimeException($role . '須填寫棋士代號。');
-    $stmt = $db->prepare('SELECT player_name FROM PLAYER WHERE player_id=?');
+    $stmt = $db->prepare('SELECT 1 FROM PLAYER WHERE player_id=?');
     $stmt->execute([$id]);
-    $name = $stmt->fetchColumn();
-    if ($name === false) throw new RuntimeException($role . '的棋士代號不存在。');
-    return $name;
+    if (!$stmt->fetchColumn()) throw new RuntimeException($role . '的棋士代號不存在。');
 }
 
 // 比賽列表外的段級與歷程也可登錄。三個名人角色各自對應棋士。
-function historyFields(PDO $db, string $table, array $fields, array $original): array {
+function historyFields(PDO $db, string $table, array $fields): array {
     $tour = trim((string)($fields['賽號'] ?? ''));
     if ($table !== 'MEIJIN' && ($tour === '' || $tour === '0')) {
         $fields['賽號'] = '';
@@ -44,18 +42,13 @@ function historyFields(PDO $db, string $table, array $fields, array $original): 
         return $fields;
     }
 
-    $fields['姓名'] = historyPerson($db, $fields['代號'] ?? null, '棋士');
+    unset($fields['姓名']);
+    historyPerson($db, $fields['代號'] ?? null, '棋士');
     if ($table === 'DEN') {
-        [$fields['段位'], $fields['段數']] = historyGrade(historyGrades($db), (string)($fields['段位'] ?? ''));
+        [, $fields['段數']] = historyGrade(historyGrades($db), (string)($fields['段位'] ?? ''));
+        unset($fields['段位']);
     }
-    if ($original) historyKeepSnapshot($db, $table, $fields, (int)$original['序號']);
     return $fields;
-}
-
-function historyKeepSnapshot(PDO $db, string $table, array &$fields, int $id): void {
-    $old = $db->prepare('SELECT 代號 FROM UI_' . $table . ' WHERE 序號=?');
-    $old->execute([$id]);
-    if ((int)$old->fetchColumn() === (int)$fields['代號']) unset($fields['姓名']);
 }
 
 function rankDerivedField(string $table, string $column): bool {

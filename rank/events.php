@@ -39,7 +39,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (!$stmt->rowCount() && eventVersion(tournamentEvent($MYSQL, $id)) !== $version) {
                 throw new RuntimeException('資料已更新，請重新載入。');
             }
-            syncEventLegacy($MYSQL, $id);
         } else {
             $MYSQL->prepare('INSERT INTO UI_TOURNAMENT_EVENT (賽標,比賽資訊) VALUES (?,?)')->execute([$label, $clean]);
             $id = (int)$MYSQL->lastInsertId();
