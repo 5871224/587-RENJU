@@ -1,0 +1,53 @@
+name: Publish standalone 5db page
+on:
+  push:
+    branches: [publish/5db-green]
+    paths: ['5db/index.html', '.github/workflows/publish-5db.yml']
+permissions:
+  contents: read
+concurrency:
+  group: production-website
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Create only 5db/index.html and verify its bytes
+        shell: python
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          FTP_SERVER_DIR: ${{ vars.FTP_SERVER_DIR }}
+        run: |
+          import ftplib, os, io, pathlib, urllib.request, hashlib
+          data = pathlib.Path('5db/index.html').read_bytes()
+          if b'<base href="/BD1/">' not in data or b'green-bd1.css' in data:
+              raise SystemExit('Unexpected 5db page')
+          def value(name):
+              return os.environ[name].strip('\r\n')
+          with ftplib.FTP_TLS(timeout=45) as ftp:
+              ftp.connect(value('FTP_SERVER'), 21)
+              ftp.login(value('FTP_USERNAME'), value('FTP_PASSWORD'))
+              ftp.prot_p()
+              root = value('FTP_SERVER_DIR').strip()
+              if root:
+                  ftp.cwd(root)
+              # Creating a fresh directory prevents replacement of an existing site.
+              ftp.mkd('5db')
+              ftp.cwd('5db')
+              ftp.storbinary('STOR index.html', io.BytesIO(data))
+              check = io.BytesIO()
+              ftp.retrbinary('RETR index.html', check.write)
+              if check.getvalue() != data:
+                  raise SystemExit('FTPS content mismatch')
+          url = 'https://www.renju.org.tw/5db/?v=' + os.environ['GITHUB_SHA']
+          with urllib.request.urlopen(url, timeout=40) as response:
+              if response.geturl() != url or response.read() != data:
+                  raise SystemExit('HTTPS content mismatch')
+          print('Verified 5db/index.html', hashlib.sha256(data).hexdigest())
