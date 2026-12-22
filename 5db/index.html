@@ -1933,6 +1933,14 @@ engine._initP
   window.addEventListener("vcf-board-changed", ({detail}) => {
     const index = addedStone;
     addedStone = -1;
+    // Both directions highlight the last move of the resulting line.
+    if (detail.source === "record-navigation") {
+      const {history, basePly} = window.VCFWorkbenchRecord.snapshot();
+      if (history.length > basePly) {
+        stoneEls[history.at(-1).index]?.classList.add("stone-placed");
+      }
+      return;
+    }
     if (index >= 0 && (detail.source === "manual" || detail.source === "puzzle-setup")) {
       stoneEls[index]?.classList.add("stone-placed");
     }
