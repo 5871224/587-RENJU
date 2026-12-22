@@ -17,7 +17,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Create only 5db/index.html and verify its bytes
+      - name: Update only the known 5db page and verify its bytes
         shell: python
         env:
           FTP_SERVER: ${{ secrets.FTP_SERVER }}
@@ -38,9 +38,12 @@ jobs:
               root = value('FTP_SERVER_DIR').strip()
               if root:
                   ftp.cwd(root)
-              # Creating a fresh directory prevents replacement of an existing site.
-              ftp.mkd('5db')
               ftp.cwd('5db')
+              previous = io.BytesIO()
+              ftp.retrbinary('RETR index.html', previous.write)
+              expected = 'ce23d8f42677c9fb5cd6b8a3fc4605f9a3a9d098c9601e5de71da2458e39323d'
+              if hashlib.sha256(previous.getvalue()).hexdigest() != expected:
+                  raise SystemExit('Remote page changed. No upload performed.')
               ftp.storbinary('STOR index.html', io.BytesIO(data))
               check = io.BytesIO()
               ftp.retrbinary('RETR index.html', check.write)

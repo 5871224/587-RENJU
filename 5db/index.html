@@ -1140,6 +1140,35 @@ html body {
 #vcf-app-shell .vcf-tabs {grid-template-columns:repeat(2,minmax(0,1fr))}
 #vcf-tab-panel-generator,#vcf-tab-panel-benchmark {display:none!important}
 #vcf-app-shell #vcf-tab-panel-calculation > #status {margin:0 0 10px}
+</style><style>
+#vcf-app-shell > .vcf-app-header {
+  display:flex; align-items:center; flex-wrap:wrap; gap:10px 16px;
+  background:#fff; border:1px solid #d7e2de; border-radius:12px;
+  padding:10px 14px; margin:0 0 12px;
+}
+#vcf-app-shell .vcf-app-header h1 {font-size:20px;margin:0;color:#153d32}
+#vcf-app-shell #vcf-workspace-mode-slot {order:1;width:auto;flex:1 0 auto}
+#vcf-app-shell #bitboard-architecture-panel {order:2;width:auto;margin:0;gap:6px}
+#vcf-app-shell #vcf-account-actions {order:3;width:auto;margin:0}
+#vcf-app-shell #vcf-workspace-mode {padding:0;border:0;background:none;margin:0}
+#vcf-workspace-mode #mode-switch {display:flex;padding:3px;border-radius:10px;background:#e6f1ed}
+#vcf-workspace-mode #mode-switch button {border:0;background:none;color:#30574d;font-size:15px;font-weight:700;padding:6px 20px}
+#vcf-workspace-mode #mode-switch [aria-pressed=true] {background:#106348;color:#fff}
+#vcf-workspace-mode .vcf-workspace-mode-row {gap:12px}
+#vcf-workspace-mode .vcf-puzzle-controls {font-size:13px;gap:7px}
+#phase-help {color:#52695e}
+#vcf-workspace-mode label {font-size:14px;white-space:nowrap}
+#vcf-workspace-mode input {accent-color:#106348}
+#bb-export-status:empty {display:none}
+@media(max-width:780px){
+  #vcf-app-shell > .vcf-app-header {padding:9px;gap:8px}
+  #vcf-app-shell #vcf-account-actions {order:0;margin-left:auto}
+  #vcf-app-shell #vcf-workspace-mode-slot {flex-basis:100%;min-width:0}
+  #vcf-workspace-mode .vcf-workspace-mode-row {justify-content:space-between;gap:6px}
+  #vcf-app-shell #bitboard-architecture-panel {width:100%}
+  #bitboard-architecture-panel .bb-cloud-btn {flex:auto;font-size:13px;padding:6px}
+  #phase-help {order:3;flex-basis:100%}
+}
 </style></head>
 <body>
 <script>document.addEventListener('dblclick', event => event.preventDefault(), { passive: false });</script>
@@ -1148,10 +1177,11 @@ html body {
   <header class="vcf-app-header">
     <h1>五子棋工作台</h1>
     <div id="vcf-account-actions" class="vcf-account-actions" aria-label="帳號操作"></div>
-  </header>
+
   <section id="bitboard-architecture-panel" class="bb-quick-actions">
-    <a class="bb-lab-link" href="rapfi/lab.html">Rapfi 官方對照／棋型實驗室</a>
-  
+    <!-- BD1 initializes its export and refresh handlers by ID. -->
+    <div hidden>
+
     <button id="bb-export-file" type="button" aria-haspopup="dialog" disabled>匯出</button>
     <dialog id="bb-export-dialog" aria-label="選擇匯出格式">
       <form method="dialog">
@@ -1164,15 +1194,17 @@ html body {
     <button id="bb-import-record" class="bb-lab-link" type="button">讀取棋譜</button>
     <input id="bb-import-record-input" type="file" accept=".5db,.db,.lib,application/octet-stream" hidden>
     <button id="bb-hard-refresh" type="button">強制重新整理</button>
+    </div>
     <span id="bb-export-status" aria-live="polite"></span>
   </section>
   <div id="vcf-workspace-mode-slot" class="vcf-workspace-mode-slot">
     <section id="vcf-workspace-mode" aria-label="工作模式">
       <div class="vcf-workspace-mode-row">
-        <span class="vcf-workspace-mode-title">工作模式</span>
-        <span class="vcf-workspace-mode-badge" data-mode-badge>尚未選擇</span>
-        <button type="button" data-new-mode="record">新增打譜</button>
-        <button type="button" data-new-mode="puzzle">新增題目</button>
+        <span hidden data-mode-badge>尚未選擇</span>
+        <div id="mode-switch" role="group" aria-label="工作模式">
+          <button type="button" data-switch="record" aria-pressed="false">打譜</button>
+        <button type="button" data-switch="puzzle" aria-pressed="false">題目</button>
+        </div>
         <label><input id="vcf-show-record-navigation" type="checkbox" checked aria-controls="vcf-record-navigation"> 棋譜導覽</label>
         <span class="vcf-workspace-format" data-format>請先選擇模式</span>
       </div>
@@ -1183,12 +1215,13 @@ html body {
             <option value="2">白方</option>
           </select>
         </label>
-        <span class="vcf-workspace-format">左鍵黑子／右鍵白子；點已有棋子清除</span>
+        <span id="phase-help"></span>
         <button type="button" data-commit-puzzle>開始編輯解答</button>
         <button type="button" data-edit-puzzle hidden>重編初始盤面</button>
       </div>
     </section>
   </div>
+  </header>
   <div class="vcf-top-grid">
     <section class="vcf-card vcf-board-card">
       <div id="vcf-record-title-wrap" class="vcf-record-title-wrap"><input id="vcf-record-title" type="text" placeholder="棋譜標題" aria-label="棋譜標題"></div>
@@ -4764,5 +4797,59 @@ document.querySelectorAll('input[name="rules"]').forEach(radio => {
 <script>window.VCF_CLOUD_API_URL="/Sched/api/index.php";window.VCF_5DB_API_URL="/BD1/api/5db.php";</script>
 <script src="rapfi/vcf-5db-cloud.js?v=40b724943495"></script>
 
+<script>
+(async function bindModeSwitch() {
+  const record = window.VCFWorkbenchRecord;
+  const buttons = [...document.querySelectorAll('#mode-switch button')];
+  const help = document.getElementById('phase-help');
+  const draft = mode => 'workspace-draft:' + mode;
+  let switching = false;
+
+  function sync() {
+    const {mode, puzzlePhase} = record.workspace();
+    for (const button of buttons) {
+      button.setAttribute('aria-pressed', String(mode === button.dataset.switch));
+    }
+    help.textContent = puzzlePhase === 'setup'
+      ? '擺題時左鍵放黑子，右鍵放白子，點棋子移除。'
+      : '編輯解答時依攻方交替落子。';
+  }
+
+  async function switchTo(mode) {
+    const current = record.workspace().mode;
+    if (switching || current === mode) return;
+    switching = true;
+    try {
+      const saved = localStorage.getItem(draft(mode));
+      const doc = saved && JSON.parse(saved);
+      if (doc) {
+        FiveDB.validate(doc);
+        if (doc.mode !== mode) throw new Error('草稿模式不符');
+      }
+      if (current) {
+        localStorage.setItem(draft(current), JSON.stringify(record.export5DBDocument()));
+      }
+      const ok = doc
+        ? await record.import5DBDocument(doc, {preserveMarks:true})
+        : record.startWorkspace(mode);
+      if (!ok) throw new Error('工作區尚未就緒');
+      localStorage.removeItem(draft(mode));
+    } catch (error) {
+      window.alert('無法切換模式，請檢查草稿及瀏覽器儲存空間。' + error.message);
+    } finally {
+      switching = false;
+      sync();
+    }
+  }
+
+  await record.ensureActive();
+  window.addEventListener('vcf-workspace-mode-changed', sync);
+  for (const button of buttons) {
+    button.addEventListener('click', () => switchTo(button.dataset.switch));
+  }
+  if (!record.workspace().mode) await switchTo('record');
+  sync();
+})();
+</script>
 </body>
 </html>
