@@ -1849,12 +1849,26 @@ engine._initP
 
   function svgXY(e) {
     const rect = svg.getBoundingClientRect();
-    const scX = PX / rect.width, scY = PX / rect.height;
+    const scX = svg.viewBox.baseVal.width / rect.width, scY = svg.viewBox.baseVal.height / rect.height;
     const col = Math.round(((e.clientX - rect.left)*scX - PAD) / CELL);
     const row = Math.round(((e.clientY - rect.top)*scY - PAD) / CELL);
     if (col < 0 || col >= SIZE || row < 0 || row >= SIZE) return -1;
     return row * SIZE + col;
   }
+
+  // Handle only new left-click moves before BD1's fixed-black editor.
+  // The 5DB path supplies the next color, including after undo or reload.
+  svg.addEventListener("click", event => {
+    const record = window.VCFWorkbenchRecord;
+    if (event.button !== 0 || record?.workspace().mode !== "record"
+        || !document.querySelector("#btn-record-edit.is-active")
+        || document.querySelector("#btn-record-marker.is-active")) return;
+    const move = svgXY(event);
+    if (move < 0 || record.currentBoard()[move]) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    record.playAt(move);
+  }, true);
 
   function renderBoard(arr, next = 1) {
     const source = arr && typeof arr.length === "number" ? arr : [];
@@ -4842,6 +4856,11 @@ document.querySelectorAll('input[name="rules"]').forEach(radio => {
     }
   }
 
+  document.getElementById('btn-record-edit').addEventListener('click', event => {
+    if (record.workspace().mode === 'record' && event.currentTarget.classList.contains('is-active')) {
+      setStatus('打譜模式：左鍵黑白交替，右鍵放白子，點已有棋子清除。');
+    }
+  });
   await record.ensureActive();
   window.addEventListener('vcf-workspace-mode-changed', sync);
   for (const button of buttons) {
