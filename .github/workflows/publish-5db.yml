@@ -48,10 +48,8 @@ jobs:
               try:
                   ftp.retrbinary('RETR .htaccess', existing.write)
               except ftplib.error_perm as err:
-                  if not str(err).startswith('550') or existing.tell():
+                  if not str(err).startswith('550') or 'No such file or directory' not in str(err) or existing.tell():
                       raise
-                  if any(item.split('/')[-1] == '.htaccess' for item in ftp.nlst('-a')):
-                      raise SystemExit('Existing rules not readable')
               else:
                   if existing.getvalue() != rules:
                       raise SystemExit('Existing 5db rules differ. No change.')
