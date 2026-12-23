@@ -1460,7 +1460,7 @@ html body {
         <button type="button" id="move-forward" aria-label="下一步" title="下一步" disabled></button>
       </div>
       <section id="vcf-record-navigation" class="vcf-record-navigation">
-        <div class="vcf-record-navigation-heading"><strong>棋譜導覽</strong><span>只控制棋譜本身；VCF 計算結果由下方「展示計算」另外控制。</span></div>
+        <div class="vcf-record-navigation-heading"><strong>棋譜導覽</strong><span>使用棋盤下方的橘色橫條瀏覽 VCF 解答。</span></div>
         <div id="vcf-record-navigation-actions" class="vcf-record-navigation-actions">
           <button id="btn-vcf-step-prev" type="button" class="vcf-record-icon-button" title="前一手" aria-label="前一手"><img src="rapfi/record-svg/arrow_left.svg" alt="" draggable="false" width="28" height="28"></button>
 <button id="btn-vcf-step-next" type="button" class="vcf-record-icon-button" title="次一手" aria-label="次一手"><img src="rapfi/record-svg/arrow_right.svg" alt="" draggable="false" width="28" height="28"></button>
@@ -1577,6 +1577,8 @@ html body {
 <label class="vcf-option-check" title="同一盤面若有直接連五或活四勝法，只保留全部終局候選，不再搜尋其他死四延伸；快速與嚴格剪枝都適用。"><input id="vcf-stop-after-open-four" type="checkbox">活四不搜後續</label>
 <label id="vcf-same-type-trim-live-four-label" title="勾選：最後以活四取勝時，同型比較只取到活四前一手；未勾選：把活四落子也納入同型比較。"><input id="vcf-same-type-trim-live-four" type="checkbox" checked>同型-活四取前一手</label>
 </div></div>
+      <!-- BD1 binds its playback handlers here. Only the board strip is visible. -->
+      <div hidden>
       <section id="vcf-calculation-navigation" class="vcf-calculation-navigation" hidden>
         <div class="vcf-calculation-group-row"><select id="vcf-calculation-group-select" aria-label="VCF 計算組別" disabled></select></div>
         <div id="vcf-calculation-navigation-actions" class="vcf-calculation-navigation-actions">
@@ -1586,6 +1588,7 @@ html body {
           <button id="btn-vcf-calc-step-next" type="button" disabled>計算下一步</button>
         </div>
       </section>
+      </div>
         </section>
         <section class="vcf-section"><h3 class="vcf-section-title">防守</h3><div class="vcf-actions vcf-cols-2"><button id="btn-block-vcf" disabled>單一路線防守</button><button id="btn-block-vcf-all">全部路線防守</button></div></section>
         <section class="vcf-section"><h3 class="vcf-section-title">延伸搜尋</h3><div class="vcf-actions vcf-cols-4"><button id="btn-level3">VCT 選點</button><button id="btn-add-black">補黑找 VCF</button><button id="btn-add-white">補白找 VCF</button><label class="vcf-option-select">
