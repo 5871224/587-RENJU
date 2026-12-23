@@ -5141,6 +5141,8 @@ document.querySelectorAll('input[name="rules"]').forEach(radio => {
   function coast(velocity) {
     let speed = Math.abs(velocity); // CSS pixels per millisecond
     if (speed < 0.55 || reduced.matches) return;
+    // Keep fine control on slow drags and give fast flicks more momentum.
+    speed += Math.max(0, speed - 1) * 0.8;
     const direction = -Math.sign(velocity);
     // Exponential drag: the speed drops by one pitch / decay per move.
     // Schedule each crossing instead of imposing a fixed number of moves.
