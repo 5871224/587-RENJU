@@ -2,7 +2,7 @@ name: Publish standalone 5db page
 on:
   push:
     branches: [publish/5db-green]
-    paths: ['5db/index.html', '.github/workflows/publish-5db.yml']
+    paths: ['5db/.htaccess', '5db/index.html', '.github/workflows/publish-5db.yml']
 permissions:
   contents: read
 concurrency:
@@ -17,7 +17,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Update only the known 5db page and verify its bytes
+      - name: Verify the 5db page and install scoped entry redirects
         shell: python
         env:
           FTP_SERVER: ${{ secrets.FTP_SERVER }}
@@ -41,16 +41,37 @@ jobs:
               ftp.cwd('5db')
               previous = io.BytesIO()
               ftp.retrbinary('RETR index.html', previous.write)
-              expected = 'f6b80d136ee4e8d5d7d9a11ff92620bad7bb08366d9e028e24df60f67790ca3c'
-              if hashlib.sha256(previous.getvalue()).hexdigest() != expected:
-                  raise SystemExit('Remote page changed. No upload performed.')
-              ftp.storbinary('STOR index.html', io.BytesIO(data))
-              check = io.BytesIO()
-              ftp.retrbinary('RETR index.html', check.write)
-              if check.getvalue() != data:
-                  raise SystemExit('FTPS content mismatch')
-          url = 'https://www.renju.org.tw/5db/?v=' + os.environ['GITHUB_SHA']
-          with urllib.request.urlopen(url, timeout=40) as response:
-              if response.geturl() != url or response.read() != data:
-                  raise SystemExit('HTTPS content mismatch')
-          print('Verified 5db/index.html', hashlib.sha256(data).hexdigest())
+              if previous.getvalue() != data:
+                  raise SystemExit('Remote 5db page differs. No upload performed.')
+              rules = pathlib.Path('5db/.htaccess').read_bytes()
+              existing = io.BytesIO()
+              try:
+                  ftp.retrbinary('RETR .htaccess', existing.write)
+              except ftplib.error_perm as err:
+                  if not str(err).startswith('550') or existing.tell():
+                      raise
+                  if any(item.split('/')[-1] == '.htaccess' for item in ftp.nlst('-a')):
+                      raise SystemExit('Existing rules not readable')
+              else:
+                  if existing.getvalue() != rules:
+                      raise SystemExit('Existing 5db rules differ. No change.')
+              created = existing.getvalue() != rules
+              if created:
+                  ftp.storbinary('STOR .htaccess', io.BytesIO(rules))
+              try:
+                  check = io.BytesIO()
+                  ftp.retrbinary('RETR .htaccess', check.write)
+                  if check.getvalue() != rules:
+                      raise SystemExit('FTPS content mismatch')
+                  root_url = 'https://www.renju.org.tw/5db/'
+                  query = '?v=' + os.environ['GITHUB_SHA']
+                  for path in (root_url,root_url[:-1],'https://www.renju.org.tw/subdomain_587/5db/'):
+                      with urllib.request.urlopen(path+query, timeout=15) as response:
+                          print(response.geturl(), response.status)
+                          if response.geturl() != root_url+query or response.read() != data:
+                              raise SystemExit('Unexpected 5db redirect or page')
+              except BaseException:
+                  if created:
+                      ftp.delete('.htaccess')
+                  raise
+          print('Verified 5db entry redirects', hashlib.sha256(rules).hexdigest())

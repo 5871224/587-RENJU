@@ -1,0 +1,15 @@
+# Handle the slash before mod_dir can expose the internal hosting directory.
+RewriteEngine On
+RewriteOptions AllowNoSlash
+
+# Use the original client request, not the internally rewritten path.
+# Try LINE's external browser parameter once. Respect explicit browser choices.
+RewriteCond %{HTTP_HOST} ^www\.renju\.org\.tw$ [NC]
+RewriteCond %{THE_REQUEST} "\s/+(?:subdomain_587/)?5db/?(?:[?\s])" [NC]
+RewriteCond %{HTTP_USER_AGENT} "Line/[0-9]" [NC]
+RewriteCond %{QUERY_STRING} !(^|&)(openExternalBrowser|openInAppBrowser)= [NC]
+RewriteRule ^ https://www.renju.org.tw/5db/?openExternalBrowser=1 [R=302,L,QSA]
+
+RewriteCond %{HTTP_HOST} ^www\.renju\.org\.tw$ [NC]
+RewriteCond %{THE_REQUEST} "\s/+(?:5db|subdomain_587/5db/?)(?:[?\s])" [NC]
+RewriteRule ^ https://www.renju.org.tw/5db/ [R=302,L]
