@@ -1258,8 +1258,83 @@ html body {
   box-shadow:0 0 0 1px #1264eb;
 }
 @media(prefers-reduced-motion:reduce){#move-stones{transition:none}}
+#line-browser:not([hidden]) {
+  max-width:1160px;margin:8px auto 12px;padding:14px;display:flex;
+  flex-wrap:wrap;gap:10px;align-items:center;border-radius:12px;
+  border:1px solid #a0cdbb;background:#ecfaf4;color:#124c3a;
+}
+#line-browser div {flex:1 1 320px}
+#line-browser p {margin-top:5px;font-size:14px;line-height:1.55}
+#line-browser a,#line-browser button {
+  display:inline-flex;align-items:center;justify-content:center;
+  min-height:44px;padding:8px 10px;border-radius:8px;font:600 14px system-ui;
+  background:white;color:#12543d;border:1px solid #98bcab;text-decoration:none;
+}
+#line-browser #open-chrome {background:#106348;color:white;border-color:#106348}
+#line-browser input {width:100%;min-width:0;padding:8px}
 </style></head>
 <body>
+<aside id="line-browser" hidden aria-label="外部瀏覽器">
+  <div><strong>請用 Chrome 登入 Google</strong>
+    <p>若未自動開啟，請按下方按鈕，或從 LINE 選單選擇「以其他瀏覽器開啟」。</p>
+  </div>
+  <a id="open-chrome">用 Chrome 開啟</a>
+  <button type="button" id="copy-page-url">複製網址</button>
+  <button type="button" id="stay-in-line">留在 LINE</button>
+  <input hidden readonly aria-label="本頁網址">
+</aside>
+<script>
+(function openOutsideLine() {
+  const ua = navigator.userAgent;
+  if (!/\bLine\/[\d.]+/i.test(ua)) return;
+  const android = /Android/i.test(ua);
+  const ios = /iPhone|iPad|iPod/i.test(ua) ||
+    (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1);
+  if (!android && !ios) return;
+
+  // Use the actual page, not document.baseURI (which points at BD1).
+  const page = new URL(location.href);
+  if (page.protocol !== "https:") return;
+  const panel = document.getElementById("line-browser");
+  const launch = document.getElementById("open-chrome");
+  const copy = document.getElementById("copy-page-url");
+  const target = page.href.slice("https:".length);
+  // Keep untrusted URL fragments out of Android's Intent directives.
+  launch.href = android
+    ? "intent:" + target.replace(/#Intent;/gi, "#Intent%3B") +
+      "#Intent;scheme=https;package=com.android.chrome;end"
+    : "googlechromes:" + target;
+  panel.hidden = false;
+  document.getElementById("stay-in-line").onclick = () => { panel.hidden = true; };
+  copy.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(page.href);
+      copy.textContent = "已複製";
+    } catch {
+      const field = panel.querySelector("input");
+      field.value = page.href;
+      field.hidden = false;
+      field.select();
+    }
+  };
+
+  // Isolate a rejected app launch so LINE can still display the fallback.
+  // A real tap on the link above can retry with a user gesture.
+  if (history.state?.lineChromeAttempted) return;
+  try {
+    history.replaceState({...history.state, lineChromeAttempted:true}, "");
+    const frame = document.createElement("iframe");
+    frame.hidden = true;
+    frame.title = "開啟 Chrome";
+    frame.src = launch.href;
+    panel.append(frame);
+    setTimeout(() => frame.remove(), 2500);
+  } catch {
+    // LINE may require a user gesture. Keep the direct link available.
+  }
+})();
+</script>
+
 <script>document.addEventListener('dblclick', event => event.preventDefault(), { passive: false });</script>
 
 <main id="vcf-app-shell">
