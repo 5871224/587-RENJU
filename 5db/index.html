@@ -1211,6 +1211,49 @@ html body {
     animation:stone-bounce 400ms ease-out;
   }
 }
+#move-strip {
+  display:grid;grid-template-columns:48px minmax(0,1fr) 48px;
+  max-width:546px;margin:7px auto 0;border-radius:10px;overflow:hidden;
+  background:#dbece5;border:1px solid #bad7cb;
+}
+#move-strip button {
+  display:grid;place-items:center;padding:0;border:0;border-radius:0;
+  color:#124c3a;background:#ecf6f1;touch-action:manipulation;
+}
+#move-strip button:hover:enabled {background:#c3ead9}
+#move-strip button:disabled {color:#8ba69d;opacity:1;cursor:default}
+#move-strip button::before {
+  content:"";width:10px;height:10px;border:solid currentColor;border-width:0 3px 3px 0;
+  transform:rotate(135deg);margin-left:5px;
+}
+#move-strip #move-forward::before {transform:rotate(-45deg);margin:0 5px 0 0}
+#move-strip :focus-visible {outline:2px solid #106348;outline-offset:-3px}
+#move-track {
+  position:relative;overflow:hidden;height:56px;user-select:none;
+  touch-action:pan-y pinch-zoom;cursor:grab;background:linear-gradient(#a5c8b9,#a5c8b9) center/100% 1px no-repeat;
+}
+#move-track:active {cursor:grabbing}
+#move-track::before,#move-track::after {
+  content:"";position:absolute;left:50%;transform:translateX(-50%);z-index:1;pointer-events:none;
+}
+#move-track::before {
+  top:0;border:6px solid transparent;border-top:7px solid #ce520e;
+}
+#move-track::after {
+  top:50%;transform:translate(-50%,-50%);width:34px;height:34px;
+  border-radius:50%;border:2px solid #de600d;box-shadow:0 0 0 1px #fff;
+}
+#move-stones {
+  position:absolute;left:50%;top:50%;display:flex;align-items:center;
+  pointer-events:none;transition:transform 150ms ease-out;
+}
+#move-stones span {
+  flex:none;display:grid;place-items:center;width:30px;height:30px;margin:0 5px;
+  border-radius:50%;font:bold 13px Arial,sans-serif;box-shadow:0 1px 3px #143a2e38;
+  background:#17221f;color:white;border:1px solid #111;
+}
+#move-stones [data-side="2"] {background:#fff;color:#17221f;border-color:#83918d}
+@media(prefers-reduced-motion:reduce){#move-stones{transition:none}}
 </style></head>
 <body>
 <script>document.addEventListener('dblclick', event => event.preventDefault(), { passive: false });</script>
@@ -1312,6 +1355,13 @@ html body {
         </svg>
       </div>
       
+      <div id="move-strip" role="group" aria-label="手順">
+        <button type="button" id="move-back" aria-label="上一步" title="上一步" disabled></button>
+        <div id="move-track" role="slider" tabindex="0" aria-label="目前手數" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0">
+          <div id="move-stones" aria-hidden="true"></div>
+        </div>
+        <button type="button" id="move-forward" aria-label="下一步" title="下一步" disabled></button>
+      </div>
       <section id="vcf-record-navigation" class="vcf-record-navigation">
         <div class="vcf-record-navigation-heading"><strong>棋譜導覽</strong><span>只控制棋譜本身；VCF 計算結果由下方「展示計算」另外控制。</span></div>
         <div id="vcf-record-navigation-actions" class="vcf-record-navigation-actions">
@@ -4954,6 +5004,134 @@ document.querySelectorAll('input[name="rules"]').forEach(radio => {
   }
   if (!record.workspace().mode) await switchTo('record');
   sync();
+})();
+</script>
+<script>
+(async function installMoveStrip() {
+  const record = window.VCFWorkbenchRecord;
+  const track = document.getElementById("move-track");
+  const stones = document.getElementById("move-stones");
+  const back = document.getElementById("move-back");
+  const forward = document.getElementById("move-forward");
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  const pitch = 40;
+  let route = [];
+  let current = 0;
+  let reset = true;
+
+  // Remember which continuation was visited at each fork. BD1 remains the
+  // sole owner of the board and resolves the actual next move on every step.
+  const choices = new Map();
+  window.addEventListener("vcf-workspace-mode-changed", () => {
+    choices.clear();
+    reset = true;
+  });
+
+  function update({detail}) {
+    const {ply, canPrev, canNext, selectedNextMove} = detail;
+    back.disabled = !canPrev;
+    forward.disabled = !canNext;
+    const {history, basePly} = record.snapshot();
+    const moves = history.slice(basePly);
+    const samePath = !reset && moves.every((m,i) =>
+      m.index === route[i]?.index && m.stone === route[i]?.stone);
+    if (samePath && current === ply && selectedNextMove === (route[ply]?.index ?? null)
+        && route.length >= ply && canNext === (route.length > ply)) return;
+
+    let key = "";
+    for (const m of moves) {
+      choices.set(key, m.index);
+      key += "/" + m.index;
+    }
+    if (canNext) {
+      choices.set(key, selectedNextMove);
+      if (samePath && route[ply]?.index === selectedNextMove) {
+        moves.push(...route.slice(ply));
+      } else {
+        const doc = record.export5DBDocument();
+        let node = doc.root;
+        for (const branch of doc.currentPath) node = node.children[branch];
+        while (node.children.length) {
+          node = node.children.find(child => child.move === choices.get(key)) || node.children[0];
+          moves.push({index:node.move, stone:node.stone});
+          key += "/" + node.move;
+        }
+      }
+    }
+
+    // Position 0 is empty. Stone 1 sits one pitch to its right.
+    if (reset || !samePath || route.length !== moves.length) {
+      stones.replaceChildren(...moves.map((move,i) => {
+        const item = document.createElement("span");
+        item.dataset.side = move.stone;
+        item.textContent = i+1;
+        return item;
+      }));
+    }
+    if (reset || Math.abs(current-ply)>1 || reduced.matches) {
+      stones.style.transition = "none";
+    } else {
+      stones.style.removeProperty("transition");
+    }
+    stones.style.transform = 'translate(' + ((0.5-ply)*pitch) + 'px,-50%)';
+    track.setAttribute("aria-valuemax",moves.length);
+    track.setAttribute("aria-valuenow",ply);
+    track.setAttribute("aria-valuetext",ply + " / " + moves.length);
+    route = moves;
+    current = ply;
+    reset = false;
+  }
+
+  function step(direction) {
+    if ((direction < 0 ? back : forward).disabled) return;
+    document.getElementById(direction < 0 ? "btn-vcf-step-prev" : "btn-vcf-step-next").click();
+  }
+  back.onclick = () => step(-1);
+  forward.onclick = () => step(1);
+  track.addEventListener("keydown", event => {
+    const dir = {ArrowLeft:-1,ArrowUp:-1,ArrowRight:1,ArrowDown:1}[event.key];
+    if (!dir) return;
+    event.preventDefault();
+    step(dir);
+  });
+
+  let wheel = 0, lastWheel = 0;
+  track.addEventListener("wheel", event => {
+    if (event.ctrlKey || !event.deltaY || (back.disabled && forward.disabled)) return;
+    event.preventDefault();
+    const now = performance.now();
+    if (now-lastWheel > 160 || wheel*event.deltaY < 0) wheel = 0;
+    lastWheel = now;
+    wheel += event.deltaY * (event.deltaMode === 0 ? 1 : 40);
+    if (Math.abs(wheel) >= 35) {
+      step(Math.sign(wheel));
+      wheel = 0;
+    }
+  }, {passive:false});
+
+  let drag = null;
+  track.addEventListener("pointerdown", event => {
+    if (!event.isPrimary || event.button !== 0) return;
+    track.setPointerCapture(event.pointerId);
+    drag = {id:event.pointerId,x:event.clientX,y:event.clientY,active:false};
+  });
+  function slide(event) {
+    if (!drag || drag.id !== event.pointerId) return;
+    const dx = event.clientX - drag.x;
+    if (!drag.active && Math.abs(dx) <= Math.abs(event.clientY-drag.y)) return;
+    const count = Math.floor((Math.abs(dx)+pitch/2)/pitch);
+    if (!count) return;
+    drag.active = true;
+    const direction = -Math.sign(dx);
+    for (let n=0;n<count;n++) step(direction);
+    drag.x -= direction*count*pitch;
+  }
+  track.addEventListener("pointermove",slide);
+  track.addEventListener("pointerup",slide);
+  track.addEventListener("lostpointercapture", () => { drag = null; });
+  await record.ensureActive();
+  window.addEventListener("vcf-record-state-changed",update);
+  record.invalidate();
 })();
 </script>
 </body>
