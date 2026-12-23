@@ -5094,6 +5094,117 @@ document.querySelectorAll('input[name="rules"]').forEach(radio => {
 <script src="rapfi/5db-format.js?v=20261217-db-eval-mark"></script>
 <script src="rapfi/vcf-batch-benchmark.js?v=20261223-lazy-smp-1"></script>
 <script src="rapfi/rapfi-workbench-header.js?v=20261218-export-dialog"></script>
+<script>
+(() => {
+  // The shared BD1 exporter only knows about the inner board.
+  const button = document.getElementById("btn-record-photo");
+  const wrap = document.querySelector(".vcf-board-wrap");
+  const NS = "http://www.w3.org/2000/svg";
+  const properties = ("fill fill-opacity stroke stroke-width stroke-opacity stroke-dasharray stroke-linecap stroke-linejoin opacity visibility display font-family font-size font-weight font-style text-anchor dominant-baseline paint-order letter-spacing vector-effect").split(" ");
+
+  function boardImage() {
+    const root = document.createElementNS(NS, "svg");
+    root.setAttribute("viewBox", "0 0 546 546");
+    root.setAttribute("width", "1092");
+    root.setAttribute("height", "1092");
+    const bg = document.createElementNS(NS, "rect");
+    bg.setAttribute("width", "546");
+    bg.setAttribute("height", "546");
+    bg.setAttribute("rx", parseFloat(getComputedStyle(wrap).borderRadius) || 0);
+    bg.setAttribute("fill", getComputedStyle(wrap).backgroundColor);
+    root.append(bg);
+    for (const source of wrap.querySelectorAll(".board-coordinates, #board-svg")) {
+      const layer = source.cloneNode(true);
+      const originals = [source, ...source.querySelectorAll("*")];
+      const copies = [layer, ...layer.querySelectorAll("*")];
+      originals.forEach((node, i) => {
+        const style = getComputedStyle(node);
+        const copy = copies[i];
+        for (const key of properties) copy.style.setProperty(key, style.getPropertyValue(key));
+        // Use settled positions even if the user clicks during a bounce.
+        copy.style.removeProperty("animation");
+        if (node.classList.contains("stone-placed")) copy.style.removeProperty("transform");
+      });
+      const size = source.viewBox.baseVal.width;
+      layer.setAttribute("x", 546 - size);
+      layer.setAttribute("y", 0);
+      layer.setAttribute("width", size);
+      layer.setAttribute("height", size);
+      root.append(layer);
+    }
+    return new Blob([new XMLSerializer().serializeToString(root)], {type:"image/svg+xml;charset=utf-8"});
+  }
+
+  async function downloadBoard() {
+    const flags = document.documentElement.dataset;
+    const canvas = document.createElement("canvas");
+    const ctx = canvas.getContext("2d");
+    function caption(id, enabled) {
+      const input = document.getElementById(id);
+      const value = enabled && input?.value.trim();
+      if (!value) return null;
+      const css = getComputedStyle(input);
+      const font = css.fontWeight + " " + css.fontSize + " " + css.fontFamily;
+      ctx.font = font;
+      const lines = [];
+      for (const paragraph of value.split("\n")) {
+        let line = "";
+        for (const char of paragraph) {
+          if (ctx.measureText(line + char).width > 522) {
+            lines.push(line);
+            line = "";
+          }
+          line += char;
+        }
+        lines.push(line);
+      }
+      const step = parseFloat(css.lineHeight) || parseFloat(css.fontSize) * 1.5;
+      return {font, lines, step, height:16 + step * lines.length, color:css.color, bg:css.backgroundColor, center:css.textAlign === "center"};
+    }
+    const title = caption("vcf-record-title", flags.vcfRecordTitle !== "0");
+    const comment = caption("vcf-record-comment-input", flags.vcfRecordComment !== "0");
+    canvas.width = 1092;
+    canvas.height = Math.ceil(2 * (546 + (title?.height || 0) + (comment?.height || 0)));
+    ctx.scale(2, 2);
+    function drawCaption(info, y) {
+      if (!info) return;
+      ctx.fillStyle = info.bg;
+      ctx.fillRect(0, y, 546, info.height);
+      ctx.font = info.font;
+      ctx.fillStyle = info.color;
+      ctx.textAlign = info.center ? "center" : "left";
+      ctx.textBaseline = "middle";
+      info.lines.forEach((line, i) => ctx.fillText(line, info.center ? 273 : 12, y + 8 + (i + .5) * info.step));
+    }
+    const url = URL.createObjectURL(boardImage());
+    try {
+      const image = new Image();
+      image.src = url;
+      await image.decode();
+      const top = title?.height || 0;
+      drawCaption(title, 0);
+      ctx.drawImage(image, 0, top, 546, 546);
+      drawCaption(comment, top + 546);
+      const png = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
+      if (!png) throw new Error("PNG 建立失敗");
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(png);
+      const now = new Date();
+      const pad = n => String(n).padStart(2, "0");
+      link.download = "renju-record-" + now.getFullYear() + pad(now.getMonth()+1) + pad(now.getDate()) + "-" + pad(now.getHours()) + pad(now.getMinutes()) + pad(now.getSeconds()) + ".png";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+  button.addEventListener("click", async event => {
+    event.stopImmediatePropagation();
+    try { await downloadBoard(); }
+    catch (error) { console.error(error); alert("棋盤圖片下載失敗，請再試一次。"); }
+  }, {capture:true});
+})();
+</script>
 <script src="rapfi/vcf-record-tools.js?v=20261217-multi-text"></script>
 <script src="makevcf-generator-settings-persistence.js?v=20260923-calculation-layout1"></script>
 <script src="makevcf-generator-image-import-fix.js?v=20261008-static-workbench1"></script>
