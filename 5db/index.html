@@ -5127,20 +5127,26 @@ document.querySelectorAll('input[name="rules"]').forEach(radio => {
     while (points.length > 1 && event.timeStamp - points[0].t > 110) points.shift();
   }
   function coast(velocity) {
-    const speed = Math.abs(velocity); // CSS pixels per millisecond
+    let speed = Math.abs(velocity); // CSS pixels per millisecond
     if (speed < 0.55 || reduced.matches) return;
     const direction = -Math.sign(velocity);
-    let remaining = Math.min(8, 1 + Math.floor((speed - 0.55) * 4));
-    let delay = Math.max(42, pitch / speed);
-    function advance() {
-      coastTimer = 0;
-      const before = current;
-      step(direction);
-      if (current !== before + direction || --remaining === 0) return;
-      delay *= 1.19;
-      coastTimer = setTimeout(advance, delay);
+    // Exponential drag: the speed drops by one pitch / decay per move.
+    // Schedule each crossing instead of imposing a fixed number of moves.
+    const decay = 190;
+    function schedule() {
+      const nextSpeed = speed - pitch / decay;
+      if (nextSpeed < 0.16 || (direction < 0 ? back : forward).disabled) return;
+      const delay = decay * Math.log(speed / nextSpeed);
+      coastTimer = setTimeout(() => {
+        coastTimer = 0;
+        const before = current;
+        step(direction);
+        if (current !== before + direction) return;
+        speed = nextSpeed;
+        schedule();
+      }, delay);
     }
-    coastTimer = setTimeout(advance, delay);
+    schedule();
   }
   track.addEventListener("pointerdown", event => {
     if (!event.isPrimary || event.button !== 0) return;
