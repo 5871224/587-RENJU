@@ -1972,6 +1972,16 @@ engine._initP
     const state = record?.workspace();
     if (!state?.mode || (state.mode === "puzzle" && state.puzzlePhase === "setup")
         || document.querySelector("#btn-record-marker.is-active")) return;
+    // Handle the mouse once on pointerdown. The subsequent contextmenu
+    // must not trigger a second navigation or BD1's white-stone editor.
+    if (state.mode === "record" && event.button === 2 && event.pointerType !== "touch") {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (event.type === "pointerdown" || (event.type === "contextmenu" && !window.PointerEvent)) {
+        document.getElementById("move-back").click();
+      }
+      return;
+    }
     const move = svgXY(event);
     if (move < 0) return;
     if (record.currentBoard()[move]) {
@@ -5006,7 +5016,7 @@ document.querySelectorAll('input[name="rules"]').forEach(radio => {
 
   document.getElementById('btn-record-edit').addEventListener('click', event => {
     if (record.workspace().mode === 'record' && event.currentTarget.classList.contains('is-active')) {
-      setStatus('打譜模式：左鍵黑白交替，右鍵放白子。');
+      setStatus('打譜模式：左鍵黑白交替，右鍵回上一步。');
     }
   });
   await record.ensureActive();
