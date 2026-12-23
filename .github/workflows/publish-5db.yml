@@ -41,7 +41,9 @@ jobs:
               ftp.cwd('5db')
               previous = io.BytesIO()
               ftp.retrbinary('RETR index.html', previous.write)
-              if previous.getvalue() != data:
+              expected = '4bbcf318df7267365e598b23538c248a2e3bbaf135a6a7c468abee1cb5b6a6cb'
+              update_page = previous.getvalue() != data
+              if update_page and hashlib.sha256(previous.getvalue()).hexdigest() != expected:
                   raise SystemExit('Remote 5db page differs. No upload performed.')
               rules = pathlib.Path('5db/.htaccess').read_bytes()
               existing = io.BytesIO()
@@ -57,6 +59,8 @@ jobs:
               if created:
                   ftp.storbinary('STOR .htaccess', io.BytesIO(rules))
               try:
+                  if update_page:
+                      ftp.storbinary('STOR index.html', io.BytesIO(data))
                   check = io.BytesIO()
                   ftp.retrbinary('RETR .htaccess', check.write)
                   if check.getvalue() != rules:
@@ -68,7 +72,14 @@ jobs:
                           print(response.geturl(), response.status)
                           if response.geturl() != root_url+query or response.read() != data:
                               raise SystemExit('Unexpected 5db redirect or page')
+                  for platform in ('Android', 'iPhone'):
+                      req = urllib.request.Request(root_url[:-1]+query, headers={'User-Agent':platform+' Line/15.0'})
+                      with urllib.request.urlopen(req, timeout=15) as response:
+                          if response.geturl() != root_url+'?openExternalBrowser=1&'+query[1:] or response.read() != data:
+                              raise SystemExit('Unexpected LINE redirect')
               except BaseException:
+                  if update_page:
+                      ftp.storbinary('STOR index.html', io.BytesIO(previous.getvalue()))
                   if created:
                       ftp.delete('.htaccess')
                   raise
