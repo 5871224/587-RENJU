@@ -1964,19 +1964,31 @@ engine._initP
     return row * SIZE + col;
   }
 
-  // Handle only new left-click moves before BD1's fixed-black editor.
-  // The 5DB path supplies the next color, including after undo or reload.
-  svg.addEventListener("click", event => {
+  // BD1 removes an occupied move and its descendants. Keep existing moves
+  // inert here, except for setup editing and the marker tools.
+  function protectMove(event) {
+    if (event.type === "pointerdown" && event.button !== 2) return;
     const record = window.VCFWorkbenchRecord;
-    if (event.button !== 0 || record?.workspace().mode !== "record"
-        || !document.querySelector("#btn-record-edit.is-active")
+    const state = record?.workspace();
+    if (!state?.mode || (state.mode === "puzzle" && state.puzzlePhase === "setup")
         || document.querySelector("#btn-record-marker.is-active")) return;
     const move = svgXY(event);
-    if (move < 0 || record.currentBoard()[move]) return;
+    if (move < 0) return;
+    if (record.currentBoard()[move]) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      return;
+    }
+    // Left-click on an empty point follows the current 5DB line.
+    if (event.type !== "click" || event.button !== 0 || state.mode !== "record"
+        || !document.querySelector("#btn-record-edit.is-active")) return;
     event.preventDefault();
     event.stopImmediatePropagation();
     record.playAt(move);
-  }, true);
+  }
+  for (const type of ["click", "pointerdown", "contextmenu"]) {
+    svg.addEventListener(type, protectMove, true);
+  }
 
   // BD1 redraws the full SVG before notifying us of the source of the change.
   let addedStone = -1;
@@ -4994,7 +5006,7 @@ document.querySelectorAll('input[name="rules"]').forEach(radio => {
 
   document.getElementById('btn-record-edit').addEventListener('click', event => {
     if (record.workspace().mode === 'record' && event.currentTarget.classList.contains('is-active')) {
-      setStatus('打譜模式：左鍵黑白交替，右鍵放白子，點已有棋子清除。');
+      setStatus('打譜模式：左鍵黑白交替，右鍵放白子。');
     }
   });
   await record.ensureActive();
