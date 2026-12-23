@@ -1253,6 +1253,10 @@ html body {
   background:#17221f;color:white;border:1px solid #111;
 }
 #move-stones [data-side="2"] {background:#fff;color:#17221f;border-color:#83918d}
+#move-stones span.has-branches {
+  border:2px solid #1264eb;
+  box-shadow:0 0 0 1px #1264eb;
+}
 @media(prefers-reduced-motion:reduce){#move-stones{transition:none}}
 </style></head>
 <body>
@@ -5054,38 +5058,49 @@ document.querySelectorAll('input[name="rules"]').forEach(radio => {
     back.disabled = !canPrev;
     forward.disabled = !canNext;
     const {history, basePly} = record.snapshot();
-    const moves = history.slice(basePly);
-    const samePath = !reset && moves.every((m,i) =>
-      m.index === route[i]?.index && m.stone === route[i]?.stone);
-    if (samePath && current === ply && selectedNextMove === (route[ply]?.index ?? null)
-        && route.length >= ply && canNext === (route.length > ply)) return;
+    let moves = history.slice(basePly);
+    const samePrefix = !reset && moves.every((m,i) => i >= route.length ||
+      (m.index === route[i].index && m.stone === route[i].stone));
+    const sameLine = samePrefix && ply <= route.length &&
+      selectedNextMove === (route[ply]?.index ?? null) && canNext === (route.length > ply) &&
+      (!ply || route[ply-1].branches === detail.nextBranchCount);
+    if (sameLine && current === ply) return;
 
     let key = "";
     for (const m of moves) {
       choices.set(key, m.index);
       key += "/" + m.index;
     }
-    if (canNext) {
-      choices.set(key, selectedNextMove);
-      if (samePath && route[ply]?.index === selectedNextMove) {
-        moves.push(...route.slice(ply));
-      } else {
-        const doc = record.export5DBDocument();
-        let node = doc.root;
-        for (const branch of doc.currentPath) node = node.children[branch];
-        while (node.children.length) {
-          node = node.children.find(child => child.move === choices.get(key)) || node.children[0];
-          moves.push({index:node.move, stone:node.stone});
-          key += "/" + node.move;
-        }
+    if (canNext) choices.set(key, selectedNextMove);
+
+    // Reuse the displayed line during navigation, including inertial scrolling.
+    // A new move at the end cannot introduce a fork on the existing line.
+    if (sameLine) {
+      moves = route;
+    } else if (samePrefix && !canNext && ply === route.length + 1) {
+      route.forEach((m,i) => { moves[i].branches = m.branches; });
+      if (ply > 1) moves[ply-2].branches = 1;
+      moves[ply-1].branches = 0;
+    } else if (ply || canNext) {
+      const doc = record.export5DBDocument();
+      let node = doc.root;
+      doc.currentPath.forEach((branch,i) => {
+        node = node.children[branch];
+        moves[i].branches = node.children.length;
+      });
+      while (node.children.length) {
+        node = node.children.find(child => child.move === choices.get(key)) || node.children[0];
+        moves.push({index:node.move, stone:node.stone, branches:node.children.length});
+        key += "/" + node.move;
       }
     }
 
     // Position 0 is empty. Stone 1 sits one pitch to its right.
-    if (reset || !samePath || route.length !== moves.length) {
+    if (!sameLine) {
       stones.replaceChildren(...moves.map((move,i) => {
         const item = document.createElement("span");
         item.dataset.side = move.stone;
+        if (move.branches > 1) item.classList.add("has-branches");
         item.textContent = i+1;
         return item;
       }));
@@ -5098,7 +5113,8 @@ document.querySelectorAll('input[name="rules"]').forEach(radio => {
     stones.style.transform = 'translate(' + ((0.5-ply)*pitch) + 'px,-50%)';
     track.setAttribute("aria-valuemax",moves.length);
     track.setAttribute("aria-valuenow",ply);
-    track.setAttribute("aria-valuetext",ply + " / " + moves.length);
+    track.setAttribute("aria-valuetext",ply + " / " + moves.length +
+      (detail.nextBranchCount > 1 ? "，" + detail.nextBranchCount + " 個分支" : ""));
     route = moves;
     current = ply;
     reset = false;
