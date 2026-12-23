@@ -41,7 +41,7 @@ jobs:
               ftp.cwd('5db')
               previous = io.BytesIO()
               ftp.retrbinary('RETR index.html', previous.write)
-              expected = '527c8c867acd629fcdd23b17dde1d0dfd7b1ec78890570102d8d765f3ad91915'
+              expected = 'b44627688d8a09450b956c7a8cc829ec588acecb324305c135dc1170aa622f86'
               update_page = previous.getvalue() != data
               if update_page and hashlib.sha256(previous.getvalue()).hexdigest() != expected:
                   raise SystemExit('Remote 5db page differs. No upload performed.')

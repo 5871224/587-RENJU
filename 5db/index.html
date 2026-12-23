@@ -1199,6 +1199,11 @@ html body {
   #vcf-workspace-mode .vcf-puzzle-controls {gap:8px;padding-top:8px}
   #vcf-workspace-mode .vcf-puzzle-controls button {margin-left:auto}
 }
+#board-svg text {
+  -webkit-user-select:none;
+  user-select:none;
+}
+#board-svg #vcf-record-hand-layer text {font-weight:400}
 @media (prefers-reduced-motion: no-preference) {
   @keyframes stone-bounce {
     0%   { transform:scale(1.4) }
@@ -2102,6 +2107,31 @@ engine._initP
 
   // BD1 redraws the full SVG before notifying us of the source of the change.
   let addedStone = -1;
+  function bounceStone(index) {
+    const stone = stoneEls[index];
+    if (!stone) return;
+    stone.classList.add("stone-placed");
+    const {cx, cy} = pos(index);
+    // Record tools rebuild labels in a microtask. Follow replacements until the bounce ends.
+    const sync = () => {
+      const motion = stone.getAnimations().find(a => a.animationName === "stone-bounce");
+      if (!motion) return;
+      for (const label of svg.querySelectorAll(`:is(#vcf-record-hand-layer,#vcf-record-marker-layer,#vcf-static-annotation-layer) text[x="${cx}"][y="${cy}"]`)) {
+        if (label.classList.contains("stone-placed")) continue;
+        label.style.transformBox = "view-box";
+        label.style.transformOrigin = `${cx}px ${cy}px`;
+        label.classList.add("stone-placed");
+        const animation = label.getAnimations().find(a => a.animationName === "stone-bounce");
+        if (animation && motion.startTime != null) animation.startTime = motion.startTime;
+        animation?.finished.finally(() => label.classList.remove("stone-placed")).catch(() => {});
+      }
+    };
+    const observer = new MutationObserver(sync);
+    observer.observe(svg, {childList:true, subtree:true});
+    queueMicrotask(sync);
+    setTimeout(() => observer.disconnect(), 450);
+  }
+
   window.addEventListener("vcf-board-changed", ({detail}) => {
     const index = addedStone;
     addedStone = -1;
@@ -2109,12 +2139,12 @@ engine._initP
     if (detail.source === "record-navigation") {
       const {history, basePly} = window.VCFWorkbenchRecord.snapshot();
       if (history.length > basePly) {
-        stoneEls[history.at(-1).index]?.classList.add("stone-placed");
+        bounceStone(history.at(-1).index);
       }
       return;
     }
     if (index >= 0 && (detail.source === "manual" || detail.source === "puzzle-setup")) {
-      stoneEls[index]?.classList.add("stone-placed");
+      bounceStone(index);
     }
   });
 
@@ -2241,7 +2271,7 @@ engine._initP
       t.setAttribute("dominant-baseline", "central");
       t.setAttribute("font-family", "Arial,sans-serif");
       t.setAttribute("font-size", offset + i + 1 >= 100 ? 15 : 20);
-      t.setAttribute("font-weight", "bold");
+      t.setAttribute("font-weight", "400");
       t.setAttribute("fill", color===1?"#fff":"#000");
       t.textContent = offset + i + 1;
       g.appendChild(t);
