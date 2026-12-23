@@ -13,3 +13,10 @@ RewriteRule ^ https://www.renju.org.tw/5db/?openExternalBrowser=1 [R=302,L,QSA]
 RewriteCond %{HTTP_HOST} ^www\.renju\.org\.tw$ [NC]
 RewriteCond %{THE_REQUEST} "\s/+(?:5db|subdomain_587/5db/?)(?:[?\s])" [NC]
 RewriteRule ^ https://www.renju.org.tw/5db/ [R=302,L]
+
+# Shared VCF transposition table; preserve the existing authentication popups.
+<IfModule mod_headers.c>
+    <FilesMatch "^index\.html$">
+        Header always set Document-Isolation-Policy "isolate-and-credentialless"
+    </FilesMatch>
+</IfModule>

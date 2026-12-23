@@ -47,18 +47,21 @@ jobs:
                   raise SystemExit('Remote 5db page differs. No upload performed.')
               rules = pathlib.Path('5db/.htaccess').read_bytes()
               existing = io.BytesIO()
+              rules_existed = True
               try:
                   ftp.retrbinary('RETR .htaccess', existing.write)
               except ftplib.error_perm as err:
                   if not str(err).startswith('550') or 'No such file or directory' not in str(err) or existing.tell():
                       raise
+                  rules_existed = False
               else:
-                  if existing.getvalue() != rules:
+                  expected_rules = 'decb84c064ec8c4b666171fae72c3d710c17dd80c319f6ecaec04aa72d2581c0'
+                  if existing.getvalue() != rules and hashlib.sha256(existing.getvalue()).hexdigest() != expected_rules:
                       raise SystemExit('Existing 5db rules differ. No change.')
-              created = existing.getvalue() != rules
-              if created:
-                  ftp.storbinary('STOR .htaccess', io.BytesIO(rules))
+              update_rules = not rules_existed or existing.getvalue() != rules
               try:
+                  if update_rules:
+                      ftp.storbinary('STOR .htaccess', io.BytesIO(rules))
                   if update_page:
                       ftp.storbinary('STOR index.html', io.BytesIO(data))
                   check = io.BytesIO()
@@ -70,17 +73,24 @@ jobs:
                   for path in (root_url,root_url[:-1],'https://www.renju.org.tw/subdomain_587/5db/'):
                       with urllib.request.urlopen(path+query, timeout=15) as response:
                           print(response.geturl(), response.status)
+                          if response.headers.get_all('Document-Isolation-Policy') != ['isolate-and-credentialless']:
+                              raise SystemExit('5db shared memory header missing')
                           if response.geturl() != root_url+query or response.read() != data:
                               raise SystemExit('Unexpected 5db redirect or page')
                   for platform in ('Android', 'iPhone'):
                       req = urllib.request.Request(root_url[:-1]+query, headers={'User-Agent':platform+' Line/15.0'})
                       with urllib.request.urlopen(req, timeout=15) as response:
+                          if response.headers.get_all('Document-Isolation-Policy') != ['isolate-and-credentialless']:
+                              raise SystemExit('5db LINE shared memory header missing')
                           if response.geturl() != root_url+'?openExternalBrowser=1&'+query[1:] or response.read() != data:
                               raise SystemExit('Unexpected LINE redirect')
               except BaseException:
                   if update_page:
                       ftp.storbinary('STOR index.html', io.BytesIO(previous.getvalue()))
-                  if created:
-                      ftp.delete('.htaccess')
+                  if update_rules:
+                      if rules_existed:
+                          ftp.storbinary('STOR .htaccess', io.BytesIO(existing.getvalue()))
+                      else:
+                          ftp.delete('.htaccess')
                   raise
-          print('Verified 5db entry redirects', hashlib.sha256(rules).hexdigest())
+          print('Verified 5db entry redirects and shared memory header', hashlib.sha256(rules).hexdigest())
