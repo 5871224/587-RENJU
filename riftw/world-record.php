@@ -1076,7 +1076,7 @@ if ($isResultsRequest) {
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>世界紀錄｜台灣五子棋協會</title>
-<link href="../renju.css?v=20261227a" rel="stylesheet">
+<link href="../renju.css?v=20261227b" rel="stylesheet">
 <style>
 .wr-main{max-width:1150px;margin:0 auto;padding:18px 18px 50px;box-sizing:border-box}
 .wr-main h1{margin:8px 0 12px}
@@ -1140,7 +1140,7 @@ if ($isResultsRequest) {
 <script src="record-sticky-header.js?v=20261023b" defer></script>
 <script src="world-record-async.js?v=20261024a" defer></script>
 <script src="/js/jquery-3.7.1.min.js"></script>
-<script defer src="/js/site-menu.js?v=20261227a"></script>
+<script defer src="/js/site-menu.js?v=20261227b"></script>
 <script>
 function wrUpdateLabel(){
     const checks=[...document.querySelectorAll('#wr-opening-panel .wr-opening-list input[type=checkbox]')];

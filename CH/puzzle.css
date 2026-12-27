@@ -445,7 +445,7 @@ table.rank tr:hover td {
 /* 選項卡片樣式 */
 .type-selector {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr));
 	gap: 12px;
 	margin-bottom: 20px;
 }

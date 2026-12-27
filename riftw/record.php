@@ -4,9 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>台灣紀錄｜台灣五子棋協會</title>
-<link href="../../renju.css?v=20261227a" rel="stylesheet" type="text/css">
+<link href="../../renju.css?v=20261227b" rel="stylesheet" type="text/css">
 <script src="/js/jquery-3.7.1.min.js"></script>
-<script defer src="/js/site-menu.js?v=20261227a"></script>
+<script defer src="/js/site-menu.js?v=20261227b"></script>
 <script>
 function changeRecord(value) {
     const target = new URL(window.location.href);

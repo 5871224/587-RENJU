@@ -6,7 +6,9 @@
     const response = await fetch('/menu.html', {cache: 'no-cache'});
     if (!response.ok) throw new Error('HTTP ' + response.status);
     const source = new DOMParser().parseFromString(await response.text(), 'text/html');
-    const nav = document.importNode(source.querySelector('nav#menu'), true);
+    const menu = source.querySelector('nav#menu');
+    if (!menu) throw new Error('缺少網站導覽');
+    const nav = document.importNode(menu, true);
     const groups = Array.from(nav.querySelectorAll('.menu-main > .menu-group'));
     const path = window.location.pathname.toLowerCase();
     let section = 0;

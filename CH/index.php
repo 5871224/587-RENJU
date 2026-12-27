@@ -3,7 +3,7 @@
 <HEAD>
 	<meta charset="UTF-8" />
 	<meta name="viewport" content="width=device-width, initial-scale=1">
-	<link rel="stylesheet" href="puzzle.css?v=20261227a">
+	<link rel="stylesheet" href="puzzle.css?v=20261227b">
 	<script src="/js/jquery-3.7.1.min.js"></script>
 <title>一分鐘挑戰｜台灣五子棋協會</title>
 </HEAD>

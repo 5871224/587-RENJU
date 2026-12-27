@@ -4,9 +4,9 @@
 <HEAD>
 	<meta charset="UTF-8" />	
 	<meta name="viewport" content="width=device-width, initial-scale=1">
-	<link rel=stylesheet href="bb/bb.css?v=20261227a">
+	<link rel=stylesheet href="bb/bb.css?v=20261227b">
 	<script src="/js/jquery-3.7.1.min.js"></script>
-	<script src="bb/bb55.js?v=20261227a"></script>
+	<script src="bb/bb55.js?v=20261227b"></script>
 	<?php
 
 	$title = "《Renju Gomoku》";

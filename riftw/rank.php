@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
   <link href="js/jquery-ui.min.css" rel="stylesheet">
-  <link href="../../renju.css?v=20261227a" rel="stylesheet" type="text/css">
+  <link href="../../renju.css?v=20261227b" rel="stylesheet" type="text/css">
 
   <script src="/js/jquery-3.7.1.min.js"></script>
   <script src="js/jquery-ui.min.js"></script>
-  <script defer src="/js/site-menu.js?v=20261227a"></script>
+  <script defer src="/js/site-menu.js?v=20261227b"></script>
 
   <script>
     $(function() {

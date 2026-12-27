@@ -12,7 +12,7 @@ assert.doesNotMatch(page, /<h2>比賽資訊<\/h2>/, '舊標題應移除');
 assert.match(page, /id="activity-info-body"/);
 assert.match(page, /id="activity-info-more" hidden/);
 assert.match(page, /id="update-info-more"[^>]*hidden/);
-assert.match(page, /js\/home-info\.js\?v=20261024a/);
+assert.match(page, /js\/home-info\.js\?v=20261227b/);
 
 assert.match(endpoint, /FROM UI_SITE_NOTICE[\s\S]*?type = 'TOURNAMENT'/, '比賽公告必須保留');
 assert.match(endpoint, /FROM `renjuorg_Sched`\.`events`[\s\S]*?WHERE show_on_homepage = 1/, '協會首頁只顯示勾選首頁顯示的賽事');

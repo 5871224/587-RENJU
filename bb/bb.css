@@ -282,7 +282,7 @@ table.board [BW='1'] {
 	.page-with-fixed-buttons .button-fixed-bottom {
 		position: fixed;
 		/* 固定定位 */
-		bottom: 0;
+		bottom: env(safe-area-inset-bottom, 0px);
 		/* 貼在底部 */
 		left: 0;
 		/* 貼在左邊 */
