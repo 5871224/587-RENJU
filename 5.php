@@ -1,12 +1,12 @@
 <!DOCTYPE HTML>
-<html>
+<html lang="zh-Hant">
 
 <HEAD>
 	<meta charset="UTF-8" />	
-	<meta name="viewport" content="width=454, user-scalable=no">
-	<link rel=stylesheet href="bb/bb.css?v=3">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<link rel=stylesheet href="bb/bb.css?v=20261227a">
 	<script src="/js/jquery-3.7.1.min.js"></script>
-	<script src="bb/bb55.js?v=4"></script>
+	<script src="bb/bb55.js?v=20261227a"></script>
 	<?php
 
 	$title = "《Renju Gomoku》";
@@ -40,6 +40,7 @@
 
 	?>
 
+	<title>打譜｜<?= $safeTitle ?>｜台灣五子棋協會</title>
 	<style>
 		.readmediv table {
 			width: 100%;
@@ -79,7 +80,7 @@
 	</style>
 </HEAD>
 
-<body style='border: none; margin:auto; padding:0' class='page-with-fixed-buttons'>
+<body style='border: none; margin:auto' class='page-with-fixed-buttons'>
 
 	<div class="board587"></div>
 

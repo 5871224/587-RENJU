@@ -16,11 +16,13 @@ body {
 
 /* 現代化容器 */
 .container {
+	box-sizing: border-box;
+	overflow-x: auto;
 	background: rgba(255, 255, 255, 0.05);
 	backdrop-filter: blur(10px);
 	border: 1px solid rgba(255, 255, 255, 0.1);
 	border-radius: 24px;
-	padding: 30px;
+	padding: clamp(12px, 4vw, 30px);
 	width: 100%;
 	max-width: 900px;
 	box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
@@ -521,10 +523,19 @@ table.rank tr:hover td {
 }
 
 
+.controls input[type='button'] {
+	min-width: 0;
+	flex: 0 1 180px;
+	margin: 0;
+	padding-inline: 4px;
+	font-size: clamp(14px, 4vw, 18px);
+	letter-spacing: .04em;
+}
+
 .controls {
 	display: flex;
 	justify-content: center;
 	align-items: center;
-	gap: 20px;
+	gap: clamp(8px, 3vw, 20px);
 	width: 100%;
 }

@@ -16,6 +16,9 @@
     if (raw.startsWith('/') && !raw.startsWith('//')) return raw;
     try {
       const url = new URL(raw, window.location.origin);
+      if (url.hostname === '587.renju.org.tw' && ['http:', 'https:'].includes(url.protocol)) {
+        return 'https://www.renju.org.tw' + url.pathname + url.search + url.hash;
+      }
       if (url.protocol === 'http:' || url.protocol === 'https:') return url.href;
     } catch (_) {
       return '';

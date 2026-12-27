@@ -1,20 +1,16 @@
 ﻿<!DOCTYPE HTML>
-<html>
+<html lang="zh-Hant">
 
 <head>
   <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <link href="../renju.css?v=20261109active1" rel="stylesheet" type="text/css">
+  <link href="../renju.css?v=20261227a" rel="stylesheet" type="text/css">
   <script src="/js/jquery-3.7.1.min.js"></script>
-<script type="text/javascript">
-$(document).ready(function(){  
-  htmlobj=$.ajax({url:"/menu.html",async:false});
-  $("#myDiv").html(htmlobj.responseText);  
-});
-</script>
+<script defer src="/js/site-menu.js?v=20261227a"></script>
+<title>禁手｜台灣五子棋協會</title>
 </head>
 
-<body>
+<body class="lesson-page">
 <div id="myDiv"></div>
 
 <h1>禁手</h1>
@@ -39,7 +35,7 @@ $(document).ready(function(){
   ※黑方下出五同時出現禁手，判黑勝，五最大。<br />
   ※三個三、三個四、四三三、四四三、同樣為黑棋禁手。</p>
 <p>黑棋的三種禁手包含<b>長連、雙四、雙活三</b>，以下簡單介紹</p>
-<table width="552" border="1">
+<div class="table-scroll"><table width="552" border="1">
   <tr>
     <td width="337"><b>長連</b>：<br />
   六子或六子以上的連線。<br>
@@ -62,7 +58,7 @@ $(document).ready(function(){
     且此子為兩個活三的交點。</td>
     <td><img src="../p/teach/RENJU-33.png" width="198" height="198"></td>
   </tr>
-</table>
+</table></div>
 <p><br />
 </p>
 <hr />
@@ -79,7 +75,7 @@ $(document).ready(function(){
 <br>
   至於黑方死三、活二、死二、活一、死一，同樣也受長連影響，
   但這幾個棋型和禁點判斷無關，就不贅述。</p>
-<table width="594" border="1">
+<div class="table-scroll"><table width="594" border="1">
   <tr>
     <td>棋型</td>
     <td>圖例</td>
@@ -128,7 +124,7 @@ $(document).ready(function(){
     <td><img src="../p/teach/RENJU-NOL3-2.PNG" width="254" height="254"></td>
   </tr>
 
-</table>
+</table></div>
 <p>因活三的定義變複雜，因此判斷雙三禁，有可能出現很複雜的局面，另在<a href="teach014.htm">多重禁手</a>篇詳述。</p>
 <hr />
 <h2>易誤判情況：</h2>

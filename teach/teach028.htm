@@ -1,28 +1,24 @@
 ﻿<!DOCTYPE HTML>
-<html>
+<html lang="zh-Hant">
 
 <head>
   <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-<link href="../renju.css?v=20261109active1" rel="stylesheet" type="text/css">
+<link href="../renju.css?v=20261227a" rel="stylesheet" type="text/css">
 <script src="/js/jquery-3.7.1.min.js"></script>
-<script type="text/javascript">
-$(document).ready(function(){  
-  htmlobj=$.ajax({url:"/menu.html",async:false});
-  $("#myDiv").html(htmlobj.responseText);  
-});
-</script>
+<script defer src="/js/site-menu.js?v=20261227a"></script>
+<title>比賽需知｜台灣五子棋協會</title>
 </head>
 
-<body>
+<body class="lesson-page">
 <div id="myDiv"></div>
 
 <h1>比賽需知</h1>
 <hr />
 <h2>賽制</h2>
 <p>  目前協會比賽會使用瑞士制和循環制兩種賽制，使用程式排賽程非常方便<br>
-  <a href="https://587.renju.org.tw/program.htm">EXCEL瑞士制程式下載</a><br>
+  <a href="/net.htm">EXCEL瑞士制程式下載</a><br>
 </p>
 <p>  <strong>瑞士制</strong>：目前正式比賽通常為五輪，因此會使用瑞士制，以便在有限輪數中，給每位選手一個合理的排名，且賽程中不會淘汰任何選手，可讓每位選手都下滿所有輪數。</p>
 <p>除第一輪依選手籤號分配對手外，之後每輪會先以目前得分由高到低排序，基本上每次將分數最高的兩位選手抓對，若之前已遇過，則跳過抓下一位，直到所有人都分配到對手為止。</p>
@@ -44,7 +40,7 @@ $(document).ready(function(){
 <p>敲鐘時，應與落子使用同一隻手（避免左手落子右手敲鐘，容易變成先敲鐘後落子）。</p>
 <p>目前手機ＡＰＰ有很多現成的棋鐘程式可用，蒐尋棋鐘即可。<br>
 </p>
-<table width="666" height="263" border="1">
+<div class="table-scroll"><table width="666" height="263" border="1">
   <tr>
     <td width="126"><strong>基本時限</strong></td>
     <td width="524">可自由運用的思考時間，正式比賽至少２０分鐘以上</td>
@@ -65,14 +61,14 @@ $(document).ready(function(){
       ３.開局階段，選擇由對方落子時 <br>
     ４.放棄落子（若雙方接連放棄判和棋）</td>
   </tr>
-</table>
+</table></div>
 <p><img src="../p/teach/clock.png" width="388" height="243"></p>
 <p>&nbsp;</p>
 <hr />
 <h2>記譜方式</h2>
 <p>對局中雙方棋手皆應以可理解之形式，詳細記錄自己及對方的每一步，記錄方式由比賽主辦單位訂定。通常是記錄對局者、規則、手順、用時、打數、打點、勝負。<br />
 <a href="../p/paper.doc">記譜紙下載</a></p>
-<table width="838" height="594" border="1">
+<div class="table-scroll"><table width="838" height="594" border="1">
   <tr>
     <td><B>時點</B></td>
     <td><B>紀錄事項</B></td>
@@ -124,7 +120,7 @@ $(document).ready(function(){
     <td>雙方簽名為證</td>
     <td>棋盤下方的簽名</td>
   </tr>
-</table>
+</table></div>
 <p><br />
   
 <img border="1" src="../p/paper.jpg" width="314" height="478"></p>

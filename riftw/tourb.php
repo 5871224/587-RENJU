@@ -3,18 +3,11 @@
 <head>
 	<meta charset="UTF-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
-	<link href="../../renju.css?v=20261109buttons1" rel="stylesheet" type="text/css">
+	<link href="../../renju.css?v=20261227a" rel="stylesheet" type="text/css">
 	<link href="../rank/swiss.css?v=20261109buttons1" rel="stylesheet" type="text/css">
 	<script src="/js/jquery-3.7.1.min.js"></script>
-	<script type="text/javascript">
-		$(document).ready(function() {
-			htmlobj = $.ajax({
-				url: "/menu.html",
-				async: false
-			});
-			$("#myDiv").html(htmlobj.responseText);
-		});
-	</script>
+	<script defer src="/js/site-menu.js?v=20261227a"></script>
+<title>賽事分組與戰績｜台灣五子棋協會</title>
 </head>
 
 <body class="tourb-body">
@@ -73,7 +66,7 @@ ORDER BY TT.賽號 ASC");
 		}
 
 		if ($row['戰績表'] > 0) {
-			$TTLink = "<a target='_blank' href='https://587.renju.org.tw/Sched/game.html?id=" . $row['戰績表'] . "'>戰績表</a>";
+			$TTLink = "<a target='_blank' href='/Sched/game.html?id=" . $row['戰績表'] . "'>戰績表</a>";
 		} else {
 			$TTLink = "";
 		}

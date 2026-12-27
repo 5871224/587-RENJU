@@ -3,15 +3,10 @@
 <head>
 	<meta charset="utf-8" http-equiv="Content-Type" />
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
-	<title>開局</title>
-	<link href="renju.css?v=20261109buttons1" rel="stylesheet" type="text/css">
+	<title>開局｜台灣五子棋協會</title>
+	<link href="renju.css?v=20261227a" rel="stylesheet" type="text/css">
 	<script src="/js/jquery-3.7.1.min.js"></script>
-	<script type="text/javascript">
-		$(document).ready(function () {
-			htmlobj = $.ajax({ url: "/menu.html", async: false });
-			$("#myDiv").html(htmlobj.responseText);
-		});
-	</script>
+	<script defer src="/js/site-menu.js?v=20261227a"></script>
 </head>
 
 <body>
@@ -21,69 +16,69 @@
 	<h1>開局</h1>
 	<hr>
 
-	　　開局就像是播種，每顆棋都是種子，對棋局後續如何開枝散葉有深遠的影響。在開局階段，雙方會盡速的累續材料、搶占要點、包圍或控制對方棋型，以求掌握棋局的主動權，通常黑棋可以憑著一子之先來主導盤勢，而白棋則採取守勢，等待攻擊的機會。<br>
+	　　開局就像是播種，每顆棋都是種子，對棋局後續如何開枝散葉有深遠的影響。在開局階段，雙方會盡快累積材料、搶占要點、包圍或控制對方棋型，以求掌握棋局的主動權，通常黑棋可以憑著一子之先來主導盤勢，而白棋則採取守勢，等待攻擊的機會。<br>
 	因開局變化對人腦來說，是很難通過臨場計算來看清後續，棋手們通常會去研究各種開局變化，並總結出一些比較好的下法，稱之為定石，防止在比賽一開局就落入不利的局面。<br />
 	<hr>
 
 	<h2>標準２６開局</h2>
-	<p><b>第一子在<span style="color: #FF00FF">天元</span>，第二子在天元為中心的<span
-				style="color: #00FF00">３X３區域</span>內，第三子在中天為中心的<span style="color: #0000FF">５X５區域</span>內</b>。<br />
-		<img src="p/1.jpg" style="width: 169px; height: 171px"><br />
+	<p><b>第一子在<span style="color: #FF00FF">天元</span>，第二子在以天元為中心的<span
+				style="color: #00FF00">３X３區域</span>內，第三子在以天元為中心的<span style="color: #0000FF">５X５區域</span>內</b>。<br />
+		<img alt="天元與第二、三手的落子範圍" src="p/1.jpg" style="width: 169px; height: 171px"><br />
 		扣除同型後，前三手共有26種不同的情況，所以也稱為２６開局。
 	</p>
 	<p>開局名稱，以第二子的下法分開直接及間接開局</p>
 	<p>日本將這２６開局各自命名，１和３在同一線或者對角線上，中間隔著一格為星，其餘為月，英文則以Ｄ和Ｉ加上數字來稱呼</p>
-	<table class="rank">
+	<div class="table-scroll"><table class="rank">
 
 		<tr>
 			<td colspan="6" align="center">直接開局</td>
 		</tr>
 		<tr>
 			<td align="center">寒星<br />D1</td>
-			<td align="center"><img alt="" height="90" src="p/open/image001.gif" width="90" /></td>
+			<td align="center"><img alt="寒星 D1 開局圖" height="90" src="p/open/image001.gif" width="90" /></td>
 			<td align="center">溪月<br />
 				D2</td>
-			<td align="center"><img alt="" height="90" src="p/open/image002.gif" width="90" /></td>
+			<td align="center"><img alt="溪月 D2 開局圖" height="90" src="p/open/image002.gif" width="90" /></td>
 			<td align="center">疏星<br />
 				D3</td>
-			<td align="center"><img alt="" height="90" src="p/open/image003.gif" width="90" /></td>
+			<td align="center"><img alt="疏星 D3 開局圖" height="90" src="p/open/image003.gif" width="90" /></td>
 		</tr>
 		<tr>
 			<td align="center">花月<br />
 				D4</td>
-			<td align="center"><img height="90" src="p/open/image004.gif" width="90" /></td>
+			<td align="center"><img alt="花月 D4 開局圖" height="90" src="p/open/image004.gif" width="90" /></td>
 			<td align="center">殘月<br />
 				D5</td>
-			<td align="center"><img height="90" src="p/open/image005.gif" width="90" /></td>
+			<td align="center"><img alt="殘月 D5 開局圖" height="90" src="p/open/image005.gif" width="90" /></td>
 			<td align="center">雨月<br />
 				D6</td>
-			<td align="center"><img height="90" src="p/open/image006.gif" width="90" /></td>
+			<td align="center"><img alt="雨月 D6 開局圖" height="90" src="p/open/image006.gif" width="90" /></td>
 		</tr>
 		<tr>
 			<td align="center">金星<br />
 				D7</td>
-			<td align="center"><img height="90" src="p/open/image007.gif" width="90" /></td>
+			<td align="center"><img alt="金星 D7 開局圖" height="90" src="p/open/image007.gif" width="90" /></td>
 			<td align="center">松月<br />
 				D8</td>
-			<td align="center"><img height="90" src="p/open/image008.gif" width="90" /></td>
+			<td align="center"><img alt="松月 D8 開局圖" height="90" src="p/open/image008.gif" width="90" /></td>
 			<td align="center">丘月<br />
 				D9</td>
-			<td align="center"><img height="90" src="p/open/image009.gif" width="90" /></td>
+			<td align="center"><img alt="丘月 D9 開局圖" height="90" src="p/open/image009.gif" width="90" /></td>
 		</tr>
 		<tr>
 			<td align="center">新月<br />D10</td>
-			<td align="center"><img height="90" src="p/open/image010.gif" width="90" /></td>
+			<td align="center"><img alt="新月 D10 開局圖" height="90" src="p/open/image010.gif" width="90" /></td>
 			<td align="center">瑞星<br />
 				D11</td>
-			<td align="center"><img height="90" src="p/open/image011.gif" width="90" /></td>
+			<td align="center"><img alt="瑞星 D11 開局圖" height="90" src="p/open/image011.gif" width="90" /></td>
 			<td align="center">山月<br />
 				D12</td>
-			<td align="center"><img height="90" src="p/open/image012.gif" width="90" /></td>
+			<td align="center"><img alt="山月 D12 開局圖" height="90" src="p/open/image012.gif" width="90" /></td>
 		</tr>
 		<tr>
 			<td align="center">游星<br />
 				D13</td>
-			<td align="center"><img height="90" src="p/open/image013.gif" width="90" /></td>
+			<td align="center"><img alt="游星 D13 開局圖" height="90" src="p/open/image013.gif" width="90" /></td>
 			<td align="center">&nbsp;</td>
 			<td align="center">&nbsp;</td>
 			<td align="center">&nbsp;</td>
@@ -94,56 +89,56 @@
 		</tr>
 		<tr>
 			<td align="center">長星<br />I1</td>
-			<td align="center"><img height="90" src="p/open/image014.gif" width="90" /></td>
+			<td align="center"><img alt="長星 I1 開局圖" height="90" src="p/open/image014.gif" width="90" /></td>
 			<td align="center">峽月<br />
 				I2</td>
-			<td align="center"><img height="90" src="p/open/image015.gif" width="90" /></td>
+			<td align="center"><img alt="峽月 I2 開局圖" height="90" src="p/open/image015.gif" width="90" /></td>
 			<td align="center">恆星<br />
 				I3</td>
-			<td align="center"><img height="90" src="p/open/image016.gif" width="90" /></td>
+			<td align="center"><img alt="恆星 I3 開局圖" height="90" src="p/open/image016.gif" width="90" /></td>
 		</tr>
 		<tr>
 			<td align="center">水月<br />
 				I4</td>
-			<td align="center"><img height="90" src="p/open/image017.gif" width="90" /></td>
+			<td align="center"><img alt="水月 I4 開局圖" height="90" src="p/open/image017.gif" width="90" /></td>
 			<td align="center">流星<br />
 				I5</td>
-			<td align="center"><img height="90" src="p/open/image018.gif" width="90" /></td>
+			<td align="center"><img alt="流星 I5 開局圖" height="90" src="p/open/image018.gif" width="90" /></td>
 			<td align="center">雲月<br />
 				I6</td>
-			<td align="center"><img height="90" src="p/open/image019.gif" width="90" /></td>
+			<td align="center"><img alt="雲月 I6 開局圖" height="90" src="p/open/image019.gif" width="90" /></td>
 		</tr>
 		<tr>
 			<td align="center">浦月<br />I7</td>
-			<td align="center"><img height="90" src="p/open/image020.gif" width="90" /></td>
+			<td align="center"><img alt="浦月 I7 開局圖" height="90" src="p/open/image020.gif" width="90" /></td>
 			<td align="center">嵐月<br />
 				I8</td>
-			<td align="center"><img height="90" src="p/open/image021.gif" width="90" /></td>
+			<td align="center"><img alt="嵐月 I8 開局圖" height="90" src="p/open/image021.gif" width="90" /></td>
 			<td align="center">銀月<br />
 				I9</td>
-			<td align="center"><img height="90" src="p/open/image022.gif" width="90" /></td>
+			<td align="center"><img alt="銀月 I9 開局圖" height="90" src="p/open/image022.gif" width="90" /></td>
 		</tr>
 		<tr>
 			<td align="center">明星<br />
 				I10</td>
-			<td align="center"><img height="90" src="p/open/image023.gif" width="90" /></td>
+			<td align="center"><img alt="明星 I10 開局圖" height="90" src="p/open/image023.gif" width="90" /></td>
 			<td align="center">斜月<br />
 				I11</td>
-			<td align="center"><img height="90" src="p/open/image024.gif" width="90" /></td>
+			<td align="center"><img alt="斜月 I11 開局圖" height="90" src="p/open/image024.gif" width="90" /></td>
 			<td align="center">名月<br />
 				I12</td>
-			<td align="center"><img height="90" src="p/open/image025.gif" width="90" /></td>
+			<td align="center"><img alt="名月 I12 開局圖" height="90" src="p/open/image025.gif" width="90" /></td>
 		</tr>
 		<tr>
 			<td align="center">彗星<br />
 				I13</td>
-			<td align="center"><img height="90" src="p/open/image026.gif" width="90" /></td>
+			<td align="center"><img alt="彗星 I13 開局圖" height="90" src="p/open/image026.gif" width="90" /></td>
 			<td align="center">&nbsp;</td>
 			<td align="center">&nbsp;</td>
 			<td align="center">&nbsp;</td>
 			<td align="center">&nbsp;</td>
 		</tr>
-	</table>
+	</table></div>
 	<br />
 	<h2>26開局相對位置</h2>
 	直接　　　　　間接<br />

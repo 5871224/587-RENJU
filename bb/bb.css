@@ -6,6 +6,7 @@ body {
 }
 
 .board587 {
+	zoom: var(--board-scale, 1);
 	border: none;
 	padding: 0;
 	float: left;
@@ -302,8 +303,8 @@ table.board [BW='1'] {
 	}
 
 	/* 調整 .page-with-fixed-buttons 頁面的 body 內邊距，避免內容被按鈕條遮擋 */
-	.page-with-fixed-buttons.body {
-		padding-bottom: 70px;
+	body.page-with-fixed-buttons {
+		padding-bottom: calc(105px + env(safe-area-inset-bottom));
 		/* 根據按鈕條實際高度調整 */
 	}
 

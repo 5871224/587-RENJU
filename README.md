@@ -1,6 +1,6 @@
 # 台灣連珠網（587）
 
-這是 `https://587.renju.org.tw/` 的網站原始碼。主分支為 `main`；每次 push 都會由 GitHub Actions 先檢查 PHP 語法與安全邊界，再透過 FTPS 更新正式網站。
+這是 `https://www.renju.org.tw/` 的網站原始碼。主分支為 `main`；每次 push 都會由 GitHub Actions 先檢查 PHP 語法與安全邊界，再透過 FTPS 更新正式網站。
 
 ## 本機設定
 

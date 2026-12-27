@@ -22,6 +22,10 @@ for path in ROOT.rglob("*"):
     if b"menu.html" in data and LEGACY_JQUERY in data:
         failures.append(f"{rel}: navigation page loads jQuery through the redirecting 587 host")
 
+loader = (ROOT / 'js/site-menu.js').read_text(encoding='utf-8')
+if "fetch('/menu.html'" not in loader:
+    failures.append('site-menu.js: shared request missing')
+
 fragment = (ROOT / "menu.html").read_text(encoding="utf-8")
 if 'id="menu"' not in fragment or 'class="site-nav-brand"' not in fragment:
     failures.append("menu.html: shared navigation markup is missing")
@@ -29,7 +33,8 @@ if "587.renju.org.tw/" in fragment:
     failures.append("menu.html: shared navigation still links to the redirecting 587 hostname")
 
 for path in ("index.html", "rule.htm", "riftw/record.php", "riftw/world-record.php", "teach/teach006.htm"):
-    if b"menu.html" not in (ROOT / path).read_bytes():
+    page = (ROOT / path).read_bytes()
+    if b'/js/site-menu.js' not in page or b'async:false' in page.replace(b' ', b''):
         failures.append(f"{path}: shared menu is not loaded")
 
 if failures:

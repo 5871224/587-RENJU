@@ -1,10 +1,11 @@
 ﻿<!DOCTYPE HTML>
-<html>
+<html lang="zh-Hant">
 <HEAD>
 	<meta charset="UTF-8" />
-	<meta name="viewport" content="width=450px, initial-scale=0.9">
-	<link rel="stylesheet" href="puzzle.css">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<link rel="stylesheet" href="puzzle.css?v=20261227a">
 	<script src="/js/jquery-3.7.1.min.js"></script>
+<title>一分鐘挑戰｜台灣五子棋協會</title>
 </HEAD>
 <body class="bg-dark">
 

@@ -1,26 +1,21 @@
 ﻿<!DOCTYPE HTML>
-<html>
+<html lang="zh-Hant">
 
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<link href="../renju.css?v=20261109active1" rel="stylesheet" type="text/css">
+<link href="../renju.css?v=20261227a" rel="stylesheet" type="text/css">
 <script src="/js/jquery-3.7.1.min.js"></script>
-<script type="text/javascript">
-$(document).ready(function(){  
-  htmlobj=$.ajax({url:"/menu.html",async:false});
-  $("#myDiv").html(htmlobj.responseText);  
-});
-</script>
+<script defer src="/js/site-menu.js?v=20261227a"></script>
+<title>單線棋型｜台灣五子棋協會</title>
 </head>
 
-<body>
+<body class="lesson-page">
 <div id="myDiv"></div>
 <h1>單線棋型</h1>
 <hr />
-<h2>單線棋型</h2>
-以下以橫向來舉例</p>
-<table width="551" border="1">
+<p>以下以橫向來舉例</p>
+<div class="table-scroll"><table width="551" border="1">
   <tr>
     <td width="301">棋型</td>
     <td width="222">圖例</td>
@@ -28,26 +23,26 @@ $(document).ready(function(){
   <tr>
     <td><strong>長連：<br>
     </strong>六子或六子以上的連線。</td>
-    <td><img src="../p/teach/GO-6.png" width="198" height="58"></td>
+    <td><img alt="長連示意圖" src="../p/teach/GO-6.png" width="198" height="58"></td>
   </tr>
   <tr>
     <td><strong>五：</strong><br>
       連續五子的連線。<br>    
     五子棋獲勝的條件。</td>
-    <td><img src="../p/teach/GO-5.png" width="198" height="58"></td>
+    <td><img alt="五連示意圖" src="../p/teach/GO-5.png" width="198" height="58"></td>
   </tr>
   <tr>
     <td><p><b>活四</b>：<br>
     次一手兩端皆可形成五。<br>
     只有一種棋型。</p></td>
-    <td><img src="../p/teach/GO-L4.png" width="198" height="58"></td>
+    <td><img alt="活四示意圖" src="../p/teach/GO-L4.png" width="198" height="58"></td>
   </tr>
   <tr>
     <td><p><b>死四</b>：<br>
       次一手有一點可形成五，<br>
       又稱衝四。</p>
     <p>&nbsp;</p></td>
-    <td><img src="../p/teach/GO-D4.png" width="198" height="170"></td>
+    <td><img alt="死四示意圖" src="../p/teach/GO-D4.png" width="198" height="170"></td>
   </tr>
   <tr>
     <td><p><b>活三</b>：<br>
@@ -56,36 +51,36 @@ $(document).ready(function(){
     <br>
         上面的活三，只要有任一點可以形成活四即可，不需兩端都可活四。<br>
     </p></td>
-    <td><img src="../p/teach/GO-L3.png" width="198" height="114"></td>
+    <td><img alt="活三示意圖" src="../p/teach/GO-L3.png" width="198" height="114"></td>
   </tr>
   <tr>
     <td><b>死三</b>：<br>
     次一子想做四僅能形成死四，<br>
     又稱眠三。</td>
-    <td><img src="../p/teach/GO-D3.png" width="226" height="338"></td>
+    <td><img alt="死三示意圖" src="../p/teach/GO-D3.png" width="226" height="338"></td>
   </tr>
   <tr>
     <td><p><b>活二</b>：<br>
     次一手可形成活三。<br>
     有三種棋型。</p></td>
-    <td><img src="../p/teach/GO-L2.png" width="198" height="170"></td>
+    <td><img alt="活二示意圖" src="../p/teach/GO-L2.png" width="198" height="170"></td>
   </tr>
   <tr>
     <td><b>死二</b>：<br>
     次一子想做三僅能形成死三。</td>
-    <td><img src="../p/teach/GO-D2.png" width="226" height="281"></td>
+    <td><img alt="死二示意圖" src="../p/teach/GO-D2.png" width="226" height="281"></td>
   </tr>
     <tr>
     <td><b>活一</b>：<br>
       次一手可形成活二。<br></td>
-    <td><img src="../p/teach/GO-L1.png" width="226" height="58"></td>
+    <td><img alt="活一示意圖" src="../p/teach/GO-L1.png" width="226" height="58"></td>
   </tr>
   <tr>
     <td height="174"><b>死一</b>：<br>
     次一手想做二僅能形成死二。</td>
-    <td><img src="../p/teach/GO-D1.png" width="226" height="170"></td>
+    <td><img alt="死一示意圖" src="../p/teach/GO-D1.png" width="226" height="170"></td>
   </tr>
-</table>
+</table></div>
 <h2>結論</h2>
 <p>看過棋型後，可以推導出一些邏輯<br>
   １活型或死型的定義，是以次一手可以形成的棋型來認定。<br>
@@ -96,7 +91,7 @@ $(document).ready(function(){
 <hr />
 <h2>單線棋型的進攻</h2>
 <p>進攻方式在上方棋型的圖例都已有標註，簡單分類如下</p>
-<table width="626" border="1">
+<div class="table-scroll"><table width="626" border="1">
   <tr>
     <td width="143">長連、五、活四</td>
     <td width="467">先下出即可勝，長連的勝負判定依規則而定。</td>
@@ -118,22 +113,22 @@ $(document).ready(function(){
     <td>不太容易做為進攻材料，因還需花二手補強。</td>
   </tr>
 
-</table>
+</table></div>
 
 <h2>單線棋型的防守</h2>
 <p>死型的防守點和進攻點一樣，可參考上方棋型的圖例。</p>
 <p>活型的防守點，下方以白方防守活三及活二為例：</p>
-<table width="609" height="292" border="1">
+<div class="table-scroll"><table width="609" height="292" border="1">
   <tr>
     <td width="280" height="286"><p><strong>A從左或右擋住<br>
       B從中斷開 <br>
     C限制空間</strong><br>
     最上方的活三，因左方有一個白子，Ｃ位的防守才成立</p>
     <p>下方三個活二，Ｃ位或Ｃ位之外也可限縮黑方空間，但離得越遠越沒有防守效果</p></td>
-    <td width="310"><img src="../p/teach/defense.png" width="310" height="282"></td>
+    <td width="310"><img alt="白方防守活三及活二示意圖" src="../p/teach/defense.png" width="310" height="282"></td>
   </tr>
-</table>
+</table></div>
 <p><br>
 </p>
-<h2>&nbsp;</h2>
+
 </body></html>

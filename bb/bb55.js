@@ -1429,4 +1429,17 @@ function autogrow(textarea) {
 
 $(document).ready(function () {
   board(), button(), clickboard(), clickbutton(), textareablur()
+
+  // Scale the board and its controls together. Observe the available content
+  // width so article padding and classic scrollbars are accounted for.
+  const boards = document.querySelectorAll('.board587')
+  if (boards.length && 'ResizeObserver' in window) {
+    const observer = new ResizeObserver(entries => {
+      for (const {target, contentRect} of entries) {
+        const scale = Math.min(1, Math.floor(contentRect.width) / 454)
+        if (scale > 0) target.style.setProperty('--board-scale', String(scale))
+      }
+    })
+    for (const element of boards) observer.observe(element.parentElement)
+  }
 })

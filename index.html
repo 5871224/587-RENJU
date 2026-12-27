@@ -18,8 +18,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="home-preview.css?v=20261111nav2">
-  <script src="js/home-info.js?v=20261024a" defer></script>
+  <script src="js/home-info.js?v=20261227a" defer></script>
   <script src="js/home-preview-dates.js?v=20261026a" defer></script>
+  <script defer src="/js/site-menu.js?v=20261227a"></script>
 </head>
 <body class="tra-home" id="top">
   <header class="tra-site-header" id="tra-header">
@@ -128,14 +129,8 @@
     document.getElementById('tra-to-top').addEventListener('click', () => {
       window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
     });
-    fetch('menu.html', {cache:'no-cache'})
-      .then(response => { if (!response.ok) throw new Error('menu request failed'); return response.text(); })
-      .then(html => {
-        const doc = new DOMParser().parseFromString(html, 'text/html');
-        const nav = doc.getElementById('menu');
-        if (!nav) throw new Error('menu not found');
-        // The preview/official landing page belongs to the Home section.
-        nav.querySelector('.menu-main > .menu-group')?.classList.add('is-current');
+    host.addEventListener('site-menu-ready', () => {
+        const nav = host.querySelector('#menu');
         const mobileMenu = window.matchMedia('(max-width: 850px)');
         mobileMenu.addEventListener('change', () => closeMobile());
         nav.querySelectorAll('.menu-parent').forEach(button => {
@@ -155,16 +150,7 @@
             button.setAttribute('aria-expanded', String(next));
           });
         });
-        host.replaceChildren(nav);
-      })
-      .catch(error => {
-        console.error('導覽選單載入失敗', error);
-        const link = document.createElement('a');
-        link.textContent = '網站導覽';
-        link.href = 'menu.html';
-        link.style.cssText = 'color:#f8f7f1;align-self:center';
-        host.replaceChildren(link);
-      });
+    });
   })();
   </script>
 </body>

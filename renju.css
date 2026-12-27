@@ -284,7 +284,10 @@ button:disabled, input:disabled, select:disabled, textarea:disabled { cursor: no
 .international-link, .international-link:visited { color: #9B6E2F !important; font-weight: 700 !important; }
 .international-link:hover { color: #7D5422 !important; }
 .tourb-page { width: 100%; min-width: 0; max-width: 100%; overflow-x: hidden; }
-.tourb-scroll, .tourb-legacy { width: 100%; min-width: 0; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.lesson-page { overflow-wrap: anywhere; }
+.lesson-page img:not(.board587 img, #menu img) { max-width: 100%; height: auto; }
+.lesson-page .table-scroll > table { max-width: 100%; }
+.table-scroll, .tourb-scroll, .tourb-legacy { width: 100%; min-width: 0; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .tourb-scroll { margin-bottom: 16px; }
 .tourb-scroll > table.rank { width: max-content; min-width: 100%; max-width: none; }
 .tourb-legacy { margin: 12px 0 18px; }
