@@ -49,18 +49,18 @@ function board() {
 
 
 function button() {
-  var BACK = $("<button class='read back-btn' title='Back'><img src='" + (window.bbPath || "") + "svg/arrow_left.svg' width='20' style='vertical-align: middle;'></button>");
-  var BACK1 = $("<button class='read back1-btn indent' title='Start'><img src='" + (window.bbPath || "") + "svg/double_arrow_left.svg' width='20' style='vertical-align: middle;'></button>");
-  var NEXT = $("<button class='read next-btn' title='Next'><img src='" + (window.bbPath || "") + "svg/arrow_right.svg' width='20' style='vertical-align: middle;'></button>");
-  var NEXT1 = $("<button class='read next1-btn' title='End'><img src='" + (window.bbPath || "") + "svg/double_arrow_right.svg' width='20' style='vertical-align: middle;'></button>");
-  var START = $("<button class='edit start-btn' title='Set Flag' style='display: none;'><img src='" + (window.bbPath || "") + "svg/flag.svg' width='20' style='vertical-align: middle;'></button>");
-  var DELETE = $("<button class='edit delete-btn' title='Delete' style='display: none;'><img src='" + (window.bbPath || "") + "svg/cancel.svg' width='20' style='vertical-align: middle;'></button>");
-  var REFRESH = $("<button class='edit refresh-btn' title='Goto Flag' style='display: none;'><img src='" + (window.bbPath || "") + "svg/flag_check.svg' width='20' style='vertical-align: middle;'></button>");
-  var NUM = $("<button class='edit CBnum-btn' check='1' title='Number' style='display: none;'><img src='" + (window.bbPath || "") + "svg/number.svg' width='20' style='vertical-align: middle;'></button>");
-  var EDIT = $("<button class='read edit-btn' check='0' title='Edit'><img src='" + (window.bbPath || "") + "svg/edit.svg' width='20' style='vertical-align: middle;'></button>");
+  var BACK = $("<button class='read back-btn' title='Back'><img alt='上一手' src='" + (window.bbPath || "") + "svg/arrow_left.svg' width='20' style='vertical-align: middle;'></button>");
+  var BACK1 = $("<button class='read back1-btn indent' title='Start'><img alt='起點' src='" + (window.bbPath || "") + "svg/double_arrow_left.svg' width='20' style='vertical-align: middle;'></button>");
+  var NEXT = $("<button class='read next-btn' title='Next'><img alt='下一手' src='" + (window.bbPath || "") + "svg/arrow_right.svg' width='20' style='vertical-align: middle;'></button>");
+  var NEXT1 = $("<button class='read next1-btn' title='End'><img alt='終點' src='" + (window.bbPath || "") + "svg/double_arrow_right.svg' width='20' style='vertical-align: middle;'></button>");
+  var START = $("<button class='edit start-btn' title='Set Flag' style='display: none;'><img alt='設定定位點' src='" + (window.bbPath || "") + "svg/flag.svg' width='20' style='vertical-align: middle;'></button>");
+  var DELETE = $("<button class='edit delete-btn' title='Delete' style='display: none;'><img alt='刪除棋子' src='" + (window.bbPath || "") + "svg/cancel.svg' width='20' style='vertical-align: middle;'></button>");
+  var REFRESH = $("<button class='edit refresh-btn' title='Goto Flag' style='display: none;'><img alt='跳到定位點' src='" + (window.bbPath || "") + "svg/flag_check.svg' width='20' style='vertical-align: middle;'></button>");
+  var NUM = $("<button class='edit CBnum-btn' check='1' title='Number' style='display: none;'><img alt='手順' src='" + (window.bbPath || "") + "svg/number.svg' width='20' style='vertical-align: middle;'></button>");
+  var EDIT = $("<button class='read edit-btn' check='0' title='Edit'><img alt='編輯' src='" + (window.bbPath || "") + "svg/edit.svg' width='20' style='vertical-align: middle;'></button>");
 
-  var MARK = $("<br class='read'/><button class='edit mark-btn indent' check='0' title='Mark' style='display: none;'><img src='" + (window.bbPath || "") + "svg/font.svg' width='20' style='vertical-align: middle;'></button>");
-  var MARK1 = $("<button class='mark1 mark1-btn' val='ABC' title='Toggle Preset' style='display: none;'><img src='" + (window.bbPath || "") + "svg/Aa.svg' width='20' style='vertical-align: middle;'></button>");
+  var MARK = $("<br class='read'/><button class='edit mark-btn indent' check='0' title='Mark' style='display: none;'><img alt='標記' src='" + (window.bbPath || "") + "svg/font.svg' width='20' style='vertical-align: middle;'></button>");
+  var MARK1 = $("<button class='mark1 mark1-btn' val='ABC' title='Toggle Preset' style='display: none;'><img alt='切換標記' src='" + (window.bbPath || "") + "svg/Aa.svg' width='20' style='vertical-align: middle;'></button>");
   var MARKTEXT = $("<input>").attr({
     "class": "marktext",
     "type": "text",
@@ -68,10 +68,10 @@ function button() {
     "size": "30",
     "style": "display: none; border: 1px solid #ccc; border-radius: 8px; padding-left: 5px;width: 320px; box-sizing: border-box;"
   });
-  var SHARE = $("<button class='share share-btn' check='0' title='Share'><img src='" + (window.bbPath || "") + "svg/share.svg' width='20' style='vertical-align: middle;'></button>");
+  var SHARE = $("<button class='share share-btn' check='0' title='Share'><img alt='分享' src='" + (window.bbPath || "") + "svg/share.svg' width='20' style='vertical-align: middle;'></button>");
   var SHAREMENU = $("<div class='sharemenu' style='display: none;'>\
-    <button class='image-btn' title='Image'><img src='" + (window.bbPath || "") + "svg/photo.svg' width='20' style='vertical-align: middle;'></button>\
-    <button class='tiny tiny-btn' title='URL'><img src='" + (window.bbPath || "") + "svg/link.svg' width='20' style='vertical-align: middle;'></button>\
+    <button class='image-btn' title='Image'><img alt='截圖' src='" + (window.bbPath || "") + "svg/photo.svg' width='20' style='vertical-align: middle;'></button>\
+    <button class='tiny tiny-btn' title='URL'><img alt='取得連結' src='" + (window.bbPath || "") + "svg/link.svg' width='20' style='vertical-align: middle;'></button>\
     </div>")
 
   var SHAREWRAP = $("<div class='share-wrapper'></div>")
@@ -81,20 +81,20 @@ function button() {
     <textarea class='sharetext' oninput='autogrow(this)'></textarea>\
     </div>")
 
-  var SET = $("<button class='edit set-btn' check='0' title='Set'><img src='" + (window.bbPath || "") + "svg/settings.svg' width='20' style='vertical-align: middle;'></button>");
+  var SET = $("<button class='edit set-btn' check='0' title='Set'><img alt='設定' src='" + (window.bbPath || "") + "svg/settings.svg' width='20' style='vertical-align: middle;'></button>");
   var SETDIV = $("<div class='setdiv' style='display: none;'>\
     <div style='display: flex; flex-direction: column; background: #ffffff; border: 1px solid #666; width: calc(448px / 3); box-sizing: border-box; border-radius: 10px; overflow: hidden;'>\
       <div style='display: flex; flex-wrap: wrap; overflow: hidden; border-radius: 10px 10px 0 0;'>\
-        <button class='CBtitle' check='1' title='Title'><img src='" + (window.bbPath || "") + "svg/dock_top.svg' width='20'></button>\
-        <button class='CBcomment' check='1' title='Comment'><img src='" + (window.bbPath || "") + "svg/dock_left.svg' width='20'></button><br />\
-        <button class='edit flip-btn' title='Flip'><img src='" + (window.bbPath || "") + "svg/flip.svg' width='20' style='vertical-align: middle;'></button>\
-        <button class='edit rotate-btn' title='Turn 90°'><img src='" + (window.bbPath || "") + "svg/rotate_90.svg' width='20' style='vertical-align: middle;'></button>\
-        <button class='CBforbidden' check='1' title='forbidden'><img src='" + (window.bbPath || "") + "svg/forbidden.svg' width='20'></button>\
+        <button class='CBtitle' check='1' title='Title'><img alt='顯示標題' src='" + (window.bbPath || "") + "svg/dock_top.svg' width='20'></button>\
+        <button class='CBcomment' check='1' title='Comment'><img alt='顯示解說' src='" + (window.bbPath || "") + "svg/dock_left.svg' width='20'></button><br />\
+        <button class='edit flip-btn' title='Flip'><img alt='左右鏡像' src='" + (window.bbPath || "") + "svg/flip.svg' width='20' style='vertical-align: middle;'></button>\
+        <button class='edit rotate-btn' title='Turn 90°'><img alt='旋轉九十度' src='" + (window.bbPath || "") + "svg/rotate_90.svg' width='20' style='vertical-align: middle;'></button>\
+        <button class='CBforbidden' check='1' title='forbidden'><img alt='顯示禁手' src='" + (window.bbPath || "") + "svg/forbidden.svg' width='20'></button>\
       </div>\
       <div style='padding: 5px 8px; display: flex; flex-direction: column; gap: 8px;'>\
-        <label style='display: flex; align-items: center; justify-content: space-between;'><img src='" + (window.bbPath || "") + "svg/grid_3x3.svg' width='20' style='margin-left: 18px;'><input class='Tboardsize' type='text' value='15' style='width: 50px; text-align: center; height: 30px; font-size: 18px; border: 1px solid #ccc; border-radius: 8px;'></label>\
-        <label style='display: flex; align-items: center; justify-content: space-between;'><img src='" + (window.bbPath || "") + "svg/circle.svg' width='20' style='margin-left: 18px;'><input class='Tnumminus' type='text' value='0' style='width: 50px; text-align: center; height: 30px; font-size: 18px; border: 1px solid #ccc; border-radius: 8px;'></label>\
-        <label style='display: flex; align-items: center; justify-content: space-between;'><img src='" + (window.bbPath || "") + "svg/circle_n.svg' width='20' style='margin-left: 18px; height: 20px; -webkit-mask-image: linear-gradient(to left, black, transparent); mask-image: linear-gradient(to left, black, transparent);'><input class='Tnumhide' type='text' value='0' style='width: 50px; text-align: center; height: 30px; font-size: 18px; border: 1px solid #ccc; border-radius: 8px;'></label>\
+        <label style='display: flex; align-items: center; justify-content: space-between;'><img alt='棋盤大小' src='" + (window.bbPath || "") + "svg/grid_3x3.svg' width='20' style='margin-left: 18px;'><input class='Tboardsize' type='text' value='15' style='width: 50px; text-align: center; height: 30px; font-size: 18px; border: 1px solid #ccc; border-radius: 8px;'></label>\
+        <label style='display: flex; align-items: center; justify-content: space-between;'><img alt='手順減少值' src='" + (window.bbPath || "") + "svg/circle.svg' width='20' style='margin-left: 18px;'><input class='Tnumminus' type='text' value='0' style='width: 50px; text-align: center; height: 30px; font-size: 18px; border: 1px solid #ccc; border-radius: 8px;'></label>\
+        <label style='display: flex; align-items: center; justify-content: space-between;'><img alt='隱藏前幾手' src='" + (window.bbPath || "") + "svg/circle_n.svg' width='20' style='margin-left: 18px; height: 20px; -webkit-mask-image: linear-gradient(to left, black, transparent); mask-image: linear-gradient(to left, black, transparent);'><input class='Tnumhide' type='text' value='0' style='width: 50px; text-align: center; height: 30px; font-size: 18px; border: 1px solid #ccc; border-radius: 8px;'></label>\
       </div>\
     </div>\
     </div>");

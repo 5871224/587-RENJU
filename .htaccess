@@ -1,5 +1,12 @@
 Options -Indexes
 
+# Revalidate article HTML so new versioned assets reach returning visitors.
+<IfModule mod_headers.c>
+    <FilesMatch "\.html?$">
+        Header set Cache-Control "no-cache"
+    </FilesMatch>
+</IfModule>
+
 RewriteEngine On
 
 # The former 587 hostname now permanently redirects to the canonical public site.
